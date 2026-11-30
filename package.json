@@ -1,0 +1,16 @@
+{
+  "name": "verirealm",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "VeriRealm — Composable On-Chain Realm Security Registry, v1.0.0-rc.0 Static Analyzer, ugnot Bug Bounty Escrow & gnomcp AI Attestation Protocol on Gno.land (onyx-1).",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "scan:live": "node scripts/scan-live-realms.mjs",
+    "wallet:new": "node scripts/generate-gno-wallet.mjs",
+    "deploy:onyx": "node scripts/deploy-onyx.mjs"
+  },
+  "dependencies": {
+    "@gnolang/gno-js-client": "latest",
+    "@gnolang/tm2-js-client": "latest"
+  }
+}
