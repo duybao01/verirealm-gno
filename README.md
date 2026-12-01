@@ -2,7 +2,9 @@
 
 > **Gnome Tavern Hackathon Submission · Gno.land (`onyx-1`)**
 >
-> Live On-Chain Realm Security Explorer: **https://verirealm.tranduybaocloud2026.workers.dev**
+> **Live `gnoweb` Realm (`onyx-1`):** https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm
+> **Live On-Chain Realm Security Explorer:** https://verirealm.tranduybaocloud2026.workers.dev
+> **2-Minute 16-Second Demo Video:** https://youtu.be/bzX6qoRPOWM
 
 ---
 
