@@ -68,6 +68,18 @@ cd explorer-worker && npx wrangler deploy
 
 ---
 
-## Live Resources
+## Live Deployed Contracts & Verified `onyx-1` Transactions
+
+- **Live `gnoweb` Realm URL (Required Deployment Link):** https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm
 - **Live On-Chain Scanner & Explorer:** https://verirealm.tranduybaocloud2026.workers.dev
-- **Gno.land Onyx-1 Testnet Deployment:** *(Populated automatically in `deployments/onyx-proof.json` upon `npm run deploy:onyx`)*
+- **Network:** `onyx-1` (`v1.0.0-rc.0`, RPC `https://rpc.onyx.testnets.gno.land`)
+- **Deployer Address:** `g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m`
+
+| Artifact / On-Chain Action | Gno Path / Result | Verified `onyx-1` TX Hash |
+|---|---|---|
+| **Reusable Pure-Gno Package** | `gno.land/p/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm/risk` | `AE9C955D720B13F358B8150BB70FF5AD3D04DA1B35969F708255503DFB50FD55` |
+| **Stateful VeriRealm Realm** | `gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm` | `20128D468A4D9A9F9CED6150C1A803B84FC7F52BDD6BEF9055F67DF754CC2B03` |
+| **Audit #1 (`VeriRealm` Self-Audit)** | **100/100 (`Grade A+`)** · `NONE` | `3BADADD17D39A50915ED49CDAE5A6DD60A0085BE150300A864082369238E4007` |
+| **Audit #2 (`gno.land/r/sys/users`)** | **100/100 (`Grade A+`)** · `NONE` | `8D2272FDC2EDEE92546B3CE74C7C01F9FC51F9AA1853C68CB809BA15785816FE` |
+| **Audit #3 (`gno.land/r/gov/dao`)** | **70/100 (`Grade C`)** · `GNO-02, GNO-08` | `ADB9E642C443A353818A0661764CE162388A2710A9DB8E91C392E2546104F8BE` |
+| **Live Bug Bounty Escrow (`FundBounty`)** | **`1 GNOT` (`1,000,000 ugnot`) locked** | `1F1ED9E4F1728E2C0D3003771FBA928F6F9B101F4BFD38FD7C9602C76967D1B5` |

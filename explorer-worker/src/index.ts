@@ -3,28 +3,41 @@ export interface Env {}
 const ONYX_RPC = 'https://rpc.onyx.testnets.gno.land/';
 const MAINNET_RPC = 'https://rpc.gno.land/';
 
-const ONYX_DEPLOYMENT: {
-  deployed: boolean;
-  network: string;
-  deployer: string | null;
-  riskPackagePath: string | null;
-  realmPath: string | null;
-  gnowebUrl: string | null;
-  packageDeployTxHash: string | null;
-  realmDeployTxHash: string | null;
-  bountyFundTxHash: string | null;
-  anchoredAudits: Array<{ targetPath: string; score: number; grade: string; rulesTriggered: string; txHash: string }>;
-} = {
-  deployed: false,
-  network: 'onyx-1',
-  deployer: null,
-  riskPackagePath: null,
-  realmPath: null,
-  gnowebUrl: null,
-  packageDeployTxHash: null,
-  realmDeployTxHash: null,
-  bountyFundTxHash: null,
-  anchoredAudits: [],
+const ONYX_DEPLOYMENT: any = {
+  "deployed": true,
+  "deployedAt": "2026-12-01T09:30:11.111Z",
+  "network": "onyx-1",
+  "rpcUrl": "https://rpc.onyx.testnets.gno.land",
+  "deployer": "g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m",
+  "riskPackagePath": "gno.land/p/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm/risk",
+  "realmPath": "gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm",
+  "gnowebUrl": "https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm",
+  "packageDeployTxHash": "AE9C955D720B13F358B8150BB70FF5AD3D04DA1B35969F708255503DFB50FD55",
+  "realmDeployTxHash": "20128D468A4D9A9F9CED6150C1A803B84FC7F52BDD6BEF9055F67DF754CC2B03",
+  "bountyFundTxHash": "1F1ED9E4F1728E2C0D3003771FBA928F6F9B101F4BFD38FD7C9602C76967D1B5",
+  "anchoredAudits": [
+    {
+      "targetPath": "gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "3BADADD17D39A50915ED49CDAE5A6DD60A0085BE150300A864082369238E4007"
+    },
+    {
+      "targetPath": "gno.land/r/sys/users",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "8D2272FDC2EDEE92546B3CE74C7C01F9FC51F9AA1853C68CB809BA15785816FE"
+    },
+    {
+      "targetPath": "gno.land/r/gov/dao",
+      "score": 70,
+      "grade": "C",
+      "rulesTriggered": "GNO-02,GNO-08",
+      "txHash": "ADB9E642C443A353818A0661764CE162388A2710A9DB8E91C392E2546104F8BE"
+    }
+  ]
 };
 
 function toBase64(str: string): string {

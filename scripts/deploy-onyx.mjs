@@ -40,7 +40,7 @@ async function main() {
   }
 
   const rpcUrl = process.env.GNO_RPC_URL || 'https://rpc.onyx.testnets.gno.land';
-  const provider = new GnoJSONRPCProvider(rpcUrl);
+  const provider = await GnoJSONRPCProvider.create(rpcUrl);
   const wallet = await GnoWallet.fromPrivateKey(Uint8Array.from(Buffer.from(pkHex, 'hex')));
   wallet.connect(provider);
 
@@ -58,8 +58,9 @@ async function main() {
   const riskPkgPath = `gno.land/p/${addr}/verirealm/risk`;
   const realmPath = `gno.land/r/${addr}/verirealm`;
 
-  const fee = { gas_fee: '1000000ugnot', gas_wanted: 10_000_000n };
-  const maxDeposit = new Map([['ugnot', 20_000_000]]);
+  const fee = { gas_fee: '5000000ugnot', gas_wanted: 50_000_000n };
+  const callFee = { gas_fee: '2000000ugnot', gas_wanted: 20_000_000n };
+  const maxDeposit = new Map([['ugnot', 40_000_000]]);
 
   // 1. Deploy reusable pure-Gno package: gno.land/p/<addr>/verirealm/risk
   console.log(`\n[1/5] Deploying pure-Gno package ${riskPkgPath}...`);
@@ -127,7 +128,7 @@ async function main() {
       TransactionEndpoint.BROADCAST_TX_COMMIT,
       undefined,
       new Map([['ugnot', 5_000_000]]),
-      { gas_fee: '1000000ugnot', gas_wanted: 5_000_000n }
+      callFee
     );
     console.log(`Anchored audit for ${report.targetPath} (${report.score}/100 ${report.grade}) -> tx ${callTx.hash}`);
     auditTxs.push({
