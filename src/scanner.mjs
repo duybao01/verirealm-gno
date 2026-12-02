@@ -180,6 +180,54 @@ export async function analyzeGnoFiles(targetPath, fileMap) {
     );
   }
 
+  // GNO-09: Hardcoded Single-Key g1... Admin Literal without ownable/dao rotation
+  for (const [file, raw] of codeFiles) {
+    const clean = stripComments(raw);
+    const hasHardcodedAddr = /==\s*(?:address\s*\()?"g1[a-z0-9]{38}"/.test(clean);
+    const hasRotation = /"gno\.land\/p\/nt\/ownable|TransferOwnership|"gno\.land\/r\/gov\/dao/.test(clean);
+    if (hasHardcodedAddr && !hasRotation) {
+      addFinding(
+        'GNO-09',
+        'HIGH',
+        'Hardcoded Single-Key `g1...` Admin Without Rotation',
+        file,
+        'Compares caller directly against a hardcoded `g1...` address literal without `p/nt/ownable` or DAO governance rotation.',
+        'Replace hardcoded admin checks with `gno.land/p/nt/ownable/v0` or `r/gov/dao` proposals.'
+      );
+    }
+  }
+
+  // GNO-10: Unhandled panic() inside Render(path string) bricks gnoweb & gnomcp
+  for (const [file, raw] of codeFiles) {
+    const clean = stripComments(raw);
+    const renderMatch = /func\s+Render\s*\([^)]*\)\s*string\s*\{([\s\S]*?)\n\}/.exec(clean);
+    if (renderMatch && /\bpanic\s*\(/.test(renderMatch[1])) {
+      addFinding(
+        'GNO-10',
+        'MEDIUM',
+        'Unsafe `panic()` Inside `Render()` UI',
+        file,
+        'Calling `panic()` inside `Render(path string)` permanently bricks gnoweb rendering and `gnomcp` indexing on bad query paths.',
+        'Return graceful Markdown error banners from `Render()` instead of panicking.'
+      );
+    }
+  }
+
+  // GNO-11: Unchecked banker SendCoins without positive amount/balance guard
+  for (const [file, raw] of codeFiles) {
+    const clean = stripComments(raw);
+    if (/\.SendCoins\s*\(/.test(clean) && !/(?:<=\s*0|>\s*0|insufficient|balance)/i.test(clean)) {
+      addFinding(
+        'GNO-11',
+        'MEDIUM',
+        'Unchecked `SendCoins` Value Bounds',
+        file,
+        'Calls `banker.SendCoins(...)` without explicit positive-amount (`<= 0`) or balance sufficiency verification.',
+        'Validate `amount > 0` and verify realm escrow balance before executing `SendCoins`.'
+      );
+    }
+  }
+
   // Deduplicate by ruleId so multi-file realms aren't double-penalized for the same rule
   const seen = new Set();
   const uniqueFindings = [];
@@ -237,6 +285,27 @@ export async function fetchAbciQfile(rpcUrl, pathStr) {
   const rb = json?.result?.response?.ResponseBase;
   if (!rb || rb.Error) {
     throw new Error(`vm/qfile error for ${pathStr}: ${JSON.stringify(rb?.Error || json)}`);
+  }
+  return rb.Data ? Buffer.from(rb.Data, 'base64').toString('utf8') : '';
+}
+
+export async function fetchAbciQrender(rpcUrl, realmRenderPath) {
+  const b64 = Buffer.from(realmRenderPath, 'utf8').toString('base64');
+  const res = await fetch(rpcUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'abci_query',
+      params: { path: 'vm/qrender', data: b64 },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gno RPC HTTP ${res.status}`);
+  const json = await res.json();
+  const rb = json?.result?.response?.ResponseBase;
+  if (!rb || rb.Error) {
+    throw new Error(`vm/qrender error for ${realmRenderPath}: ${JSON.stringify(rb?.Error || json)}`);
   }
   return rb.Data ? Buffer.from(rb.Data, 'base64').toString('utf8') : '';
 }

@@ -85,3 +85,18 @@ cd explorer-worker && npx wrangler deploy
 | **Audit #2 (`gno.land/r/sys/users`)** | **100/100 (`Grade A+`)** · `NONE` | `8D2272FDC2EDEE92546B3CE74C7C01F9FC51F9AA1853C68CB809BA15785816FE` |
 | **Audit #3 (`gno.land/r/gov/dao`)** | **70/100 (`Grade C`)** · `GNO-02, GNO-08` | `ADB9E642C443A353818A0661764CE162388A2710A9DB8E91C392E2546104F8BE` |
 | **Live Bug Bounty Escrow (`FundBounty`)** | **`1 GNOT` (`1,000,000 ugnot`) locked** | `1F1ED9E4F1728E2C0D3003771FBA928F6F9B101F4BFD38FD7C9602C76967D1B5` |
+
+---
+
+## v2.0 Upgrades (Ecosystem Longevity, Remote `gnomcp` MCP & Adena Wallet)
+
+1. **Expanded 11-Rule `v1.0.0-rc.0` Taxonomy (`GNO-01` – `GNO-11`):** Adds detection for hardcoded single-key `g1...` admins without `ownable`/`dao` rotation (`GNO-09`), unsafe `panic()` inside `Render()` that bricks gnoweb (`GNO-10`), and unchecked `SendCoins` value bounds (`GNO-11`).
+2. **Live 9-Realm `onyx-1` Ecosystem Security Leaderboard (`/api/leaderboard`):** Audits 9 live core realms & packages directly via ABCI `vm/qfile` in real time.
+3. **Live On-Chain `vm/qrender` Verification (`/api/qrender`):** Streams the live `Render("")` Markdown output straight from `gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm` with zero static trust.
+4. **Embeddable Live SVG Security Badges (`/badge.svg?path=...`):** Any Gno.land builder can drop a live VeriRealm security badge into their GitHub README:
+   ```markdown
+   ![VeriRealm Score](https://verirealm.tranduybaocloud2026.workers.dev/badge.svg?path=gno.land/r/sys/users)
+   ```
+5. **Remote `gnomcp`-Compatible MCP Server (`POST /mcp` · 4 Tools):** `scan_gno_realm`, `get_onyx_leaderboard`, `read_verirealm_qrender`, and `generate_gnokey_audit_tx`.
+6. **1-Click Adena Wallet (`window.adena`) Integration:** Connect Adena directly in the Explorer to sign & broadcast `SubmitAudit` on `onyx-1` in one click.
+

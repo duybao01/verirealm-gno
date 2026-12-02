@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeGnoFiles, computeScore, gradeForScore, scanLiveRealm, ONYX_RPC } from '../src/scanner.mjs';
+import { analyzeGnoFiles, computeScore, gradeForScore, scanLiveRealm, fetchAbciQrender, ONYX_RPC } from '../src/scanner.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -67,4 +67,28 @@ test('Live onyx-1 RPC integration: scans real deployed gno.land/r/sys/users on-c
   assert.ok(report.fileCount >= 4, `Expected >=4 .gno files on onyx-1, got ${report.fileCount}`);
   assert.ok(report.sourceHash.startsWith('sha256:'));
   assert.ok(report.score >= 70 && report.score <= 100);
+});
+
+test('v2.0 rules GNO-09..GNO-11 detect hardcoded g1 admin, panic inside Render() & unchecked SendCoins + live vm/qrender check', async () => {
+  const bad = {
+    'bad.gno': `package bad
+import "chain/banker"
+func AdminOp(cur realm, amt int64) {
+  if cur.Previous().Address() == "g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m" {
+    b := banker.NewBanker(banker.BankerTypeRealmSend)
+    b.SendCoins(cur.Origin().Address(), cur.Previous().Address(), nil)
+  }
+}
+func Render(path string) string {
+  panic("boom")
+}
+`,
+  };
+  const rep = await analyzeGnoFiles('gno.land/r/demo/bad', bad);
+  const ids = rep.findings.map((f) => f.ruleId);
+  assert.ok(ids.includes('GNO-09'), 'Must detect hardcoded g1 admin without ownable/dao');
+  assert.ok(ids.includes('GNO-10'), 'Must detect panic() inside Render()');
+  assert.ok(ids.includes('GNO-11'), 'Must detect unchecked SendCoins');
+  const md = await fetchAbciQrender(ONYX_RPC, 'gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm:');
+  assert.ok(md.includes('VeriRealm'), 'Live deployed onyx-1 realm Render() must return VeriRealm Markdown');
 });
