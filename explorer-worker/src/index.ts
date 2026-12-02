@@ -261,6 +261,73 @@ async function scanRealmLive(network: string, targetPath: string) {
   };
 }
 
+function toSarif(report: any) {
+  const levelFor = (sev: string) => (sev === 'CRITICAL' || sev === 'HIGH' ? 'error' : sev === 'MEDIUM' ? 'warning' : 'note');
+  return {
+    $schema: 'https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json',
+    version: '2.1.0',
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: 'VeriRealm Gno v1.0.0-rc.0 Security Analyzer',
+            version: '3.0.0',
+            informationUri: 'https://verirealm.tranduybaocloud2026.workers.dev',
+            rules: (report.findings || []).map((f: any) => ({
+              id: f.ruleId,
+              name: f.title,
+              shortDescription: { text: f.title },
+              help: { text: f.mitigation },
+              defaultConfiguration: { level: levelFor(f.severity) },
+            })),
+          },
+        },
+        results: (report.findings || []).map((f: any) => ({
+          ruleId: f.ruleId,
+          level: levelFor(f.severity),
+          message: { text: `${f.title} — Mitigation: ${f.mitigation}` },
+          locations: [{ physicalLocation: { artifactLocation: { uri: `${report.targetPath}/${f.file}` } } }],
+        })),
+      },
+    ],
+  };
+}
+
+async function auditRawSource(targetPath: string, sourceCode: string) {
+  const cleanPath = (targetPath || 'gno.land/r/custom/draft').trim();
+  const raw = String(sourceCode || '');
+  const clean = stripComments(raw);
+  const sourceHash = await sha256Short(raw);
+  const isRealm = cleanPath.startsWith('gno.land/r/');
+  const findings: Array<{ ruleId: string; severity: string; title: string; file: string; mitigation: string }> = [];
+  const add = (ruleId: string, severity: string, title: string, mitigation: string) => {
+    if (!findings.some((x) => x.ruleId === ruleId)) findings.push({ ruleId, severity, title, file: 'draft.gno', mitigation });
+  };
+  if (/(?:var\s+\w+\s+banker\.Banker\b|\b\w+\s+banker\.Banker\b\s*$|var\s*\([^)]*\bbanker\.Banker\b)/m.test(clean)) add('GNO-01', 'CRITICAL', 'Irrevocable Banker Capability Persistence', 'Mint banker.NewBanker(...) inside function scope only.');
+  const extCur = /\b([a-zA-Z_]\w*)\.([A-Z]\w*)\s*\([^)]*\bcur\b/.exec(clean);
+  if (/"gno\.land\/r\//.test(clean) && extCur && !['banker', 'ownable', 'dao', 'runtime'].includes(extCur[1])) add('GNO-02', 'CRITICAL', 'Untrusted Realm Capability (`cur`) Forwarding', 'Pass cur.Previous().Address() instead of forwarding cur.');
+  if (/\bunsafe\.(OriginCaller|PreviousRealm)\s*\(/.test(clean) && !/\bruntime\.AssertOriginCall\s*\(/.test(clean)) add('GNO-03', 'HIGH', 'Unguarded unsafe Auth Stack-Walk', 'Use cur.Previous().Address() or guard with runtime.AssertOriginCall().');
+  if ((/\bunsafe\.OriginSend\s*\(/.test(clean) || /\bstd\.OriginSend\s*\(/.test(clean)) && (!/\bruntime\.AssertOriginCall\s*\(/.test(clean) || !/\.IsUserCall\s*\(/.test(clean))) add('GNO-04', 'HIGH', 'OriginSend TOCTOU Payment Verification Risk', 'Pair BOTH runtime.AssertOriginCall() AND cur.Previous().IsUserCall().');
+  if (/^\s*"std"\s*$/m.test(clean) || /import\s+"std"/.test(clean)) add('GNO-05', 'MEDIUM', 'Deprecated Legacy `std` Import Debt', 'Migrate to chain, chain/runtime, chain/banker.');
+  if (isRealm && !/"gno\.land\/p\/nt\/avl\/v0"/.test(clean) && /\bappend\s*\(/.test(clean) && /func\s+[A-Z]\w*\s*\(\s*\w+\s+realm/.test(clean)) add('GNO-06', 'MEDIUM', 'Unbounded Slice State Without AVL Indexing', 'Index state in gno.land/p/nt/avl/v0.');
+  if (isRealm && /func\s+[A-Z]\w*\s*\(\s*\w+\s+realm/.test(clean) && !/\bchain\.Emit\s*\(/.test(clean)) add('GNO-07', 'LOW', 'Missing On-Chain Event Telemetry (`chain.Emit`)', 'Emit chain.Emit(...) on state mutations.');
+  if (isRealm && !/func\s+Render\s*\(\s*\w*\s+string\s*\)\s*string/.test(clean)) add('GNO-08', 'INFO', 'Missing Human-Auditable `Render(string)` View', 'Add Render(path string) string.');
+  if (/==\s*(?:address\s*\()?"g1[a-z0-9]{38}"/.test(clean) && !/"gno\.land\/p\/nt\/ownable|TransferOwnership|"gno\.land\/r\/gov\/dao/.test(clean)) add('GNO-09', 'HIGH', 'Hardcoded Single-Key `g1...` Admin', 'Use gno.land/p/nt/ownable/v0 or r/gov/dao.');
+  const rm = /func\s+Render\s*\([^)]*\)\s*string\s*\{([\s\S]*?)\n\}/.exec(clean);
+  if (rm && /\bpanic\s*\(/.test(rm[1])) add('GNO-10', 'MEDIUM', 'Unsafe `panic()` Inside `Render()` UI', 'Return Markdown error messages instead of panicking.');
+  if (/\.SendCoins\s*\(/.test(clean) && !/(?:<=\s*0|>\s*0|insufficient|balance)/i.test(clean)) add('GNO-11', 'MEDIUM', 'Unchecked `SendCoins` Value Bounds', 'Guard amount > 0 and balance before SendCoins.');
+  const counts = {
+    critical: findings.filter((f) => f.severity === 'CRITICAL').length,
+    high: findings.filter((f) => f.severity === 'HIGH').length,
+    medium: findings.filter((f) => f.severity === 'MEDIUM').length,
+    low: findings.filter((f) => f.severity === 'LOW').length,
+    info: findings.filter((f) => f.severity === 'INFO').length,
+  };
+  const score = Math.max(0, 100 - counts.critical * 30 - counts.high * 18 - counts.medium * 8 - counts.low * 3);
+  const grade = score >= 95 ? 'A+' : score >= 88 ? 'A' : score >= 78 ? 'B' : score >= 65 ? 'C' : score >= 50 ? 'D' : 'F';
+  return { targetPath: cleanPath, sourceHash, score, grade, passedTrustGate80: score >= 80 && counts.critical === 0, counts, rulesTriggered: findings.map((f) => f.ruleId).join(',') || 'NONE', findings };
+}
+
 async function buildEcosystemLeaderboard() {
   const results = await Promise.all(
     ECOSYSTEM_COHORT.map((p) =>
@@ -418,7 +485,7 @@ function renderHtml(onyx: Awaited<ReturnType<typeof rpcStatus>>, origin: string)
     <div class="card" style="border-color:rgba(34,197,94,.45)">
       <div class="k">Live Onyx-1 Realm</div>
       <div class="v" style="font-size:15px"><a href="${ONYX_DEPLOYMENT.gnowebUrl}" target="_blank" rel="noreferrer">${ONYX_DEPLOYMENT.realmPath}</a></div>
-      <div class="sub">1 GNOT Bounty Locked · 3 On-Chain Audits</div>
+      <div class="sub">8 GNOT Escrowed Across 3 Bounties · 9 On-Chain Audits</div>
     </div>
     <div class="card">
       <div class="k">Security Taxonomy</div>
@@ -475,6 +542,24 @@ function renderHtml(onyx: Awaited<ReturnType<typeof rpcStatus>>, origin: string)
       <button id="qrenderBtn" class="sec">Reload Live On-Chain Render()</button>
     </h2>
     <pre id="qrenderOut">Fetching live ABCI vm/qrender from ${ONYX_DEPLOYMENT.realmPath}...</pre>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>4. Live Browser Pre-Deploy Gno Code Playground (Instant GNO-01..GNO-11 &amp; SARIF 2.1.0 CI Audit)</span>
+      <button id="auditDraftBtn">Audit Draft Code Live</button>
+    </h2>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:8px">Paste any draft <code>.gno</code> contract before deploying to <code>onyx-1</code>. Also supports GitHub Code Scanning via <code>/api/scan?path=...&amp;format=sarif</code>.</p>
+    <textarea id="draftCode" style="width:100%;min-height:130px;background:#05080f;border:1px solid #374151;color:#d1d5db;border-radius:10px;padding:12px;font-family:ui-monospace,Consolas,monospace;font-size:12px">package badvault
+import ("chain/banker"; "chain/runtime/unsafe")
+var cachedBanker banker.Banker
+func Deposit(cur realm) {
+  if cur.Previous().Address() == "g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m" {
+    _ = unsafe.OriginSend()
+  }
+}
+func Render(path string) string { panic("broken ui") }</textarea>
+    <pre id="draftOut" style="margin-top:10px">Click "Audit Draft Code Live" to run all 11 Gno v1.0.0-rc.0 rules on your pasted code...</pre>
   </div>
 
   <div class="card">
@@ -624,6 +709,16 @@ document.getElementById('anchorAdenaBtn').addEventListener('click', async () => 
 
 document.getElementById('lbBtn').addEventListener('click', loadLeaderboard);
 document.getElementById('qrenderBtn').addEventListener('click', loadQrender);
+document.getElementById('auditDraftBtn').addEventListener('click', async () => {
+  const out = document.getElementById('draftOut');
+  out.textContent = 'Running GNO-01..GNO-11 static analysis...';
+  const r = await fetch('/api/audit-source', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targetPath: 'gno.land/r/custom/draft', source: document.getElementById('draftCode').value }),
+  });
+  out.textContent = JSON.stringify(await r.json(), null, 2);
+});
 loadLeaderboard();
 loadQrender();
 </script>
@@ -645,18 +740,30 @@ export default {
 
     if (url.pathname === '/api/status') {
       const onyx = await rpcStatus(ONYX_RPC);
-      return new Response(JSON.stringify({ version: '2.0.0', rulesCount: 11, onyx, deployment: ONYX_DEPLOYMENT, timestamp: new Date().toISOString() }, null, 2), { headers: cors });
+      return new Response(JSON.stringify({ version: '3.0.0', rulesCount: 11, sarifSupported: true, onyx, deployment: ONYX_DEPLOYMENT, timestamp: new Date().toISOString() }, null, 2), { headers: cors });
     }
 
     if (url.pathname === '/api/scan') {
       const network = url.searchParams.get('network') || 'onyx';
       const targetPath = url.searchParams.get('path') || 'gno.land/r/sys/users';
+      const format = url.searchParams.get('format') || 'json';
       try {
         const report = await scanRealmLive(network, targetPath);
+        if (format === 'sarif' && !(report as any).error) {
+          return new Response(JSON.stringify(toSarif(report), null, 2), {
+            headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/sarif+json; charset=utf-8' },
+          });
+        }
         return new Response(JSON.stringify(report, null, 2), { headers: cors });
       } catch (err) {
         return new Response(JSON.stringify({ error: String(err) }), { status: 400, headers: cors });
       }
+    }
+
+    if (url.pathname === '/api/audit-source' && request.method === 'POST') {
+      const body: any = await request.json().catch(() => ({}));
+      const rep = await auditRawSource(body?.targetPath || 'gno.land/r/custom/draft', body?.source || '');
+      return new Response(JSON.stringify(rep, null, 2), { headers: cors });
     }
 
     if (url.pathname === '/api/leaderboard') {

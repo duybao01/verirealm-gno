@@ -30,6 +30,61 @@
       "grade": "C",
       "rulesTriggered": "GNO-02,GNO-08",
       "txHash": "ADB9E642C443A353818A0661764CE162388A2710A9DB8E91C392E2546104F8BE"
+    },
+    {
+      "targetPath": "gno.land/p/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm/risk",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "DFDE4A01042C2963356A9E52643FBA41FCF5365BB86072252556DACEE65E25CA"
+    },
+    {
+      "targetPath": "gno.land/r/sys/validators/v2",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "6FBC1F7AADE3FF301F5756E1888A1B24675FAE35EDE23F9728765DA15395C545"
+    },
+    {
+      "targetPath": "gno.land/r/sys/params",
+      "score": 92,
+      "grade": "A",
+      "rulesTriggered": "GNO-06",
+      "txHash": "DDD367742FC514FAD8AF5E7218665B84522882B622EC5F601AF6D0ABBBBF15A1"
+    },
+    {
+      "targetPath": "gno.land/p/nt/ownable/v0",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "EF31783715ED5DAA861A193268F57AACC6A8954099862F5FA5863F4ADE557A84"
+    },
+    {
+      "targetPath": "gno.land/p/nt/avl/v0",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "3007E3588271B21B0D0EA15B9BF141ADF757980C8FB49B0F9CCB619E0BD78DAE"
+    },
+    {
+      "targetPath": "gno.land/p/nt/ufmt/v0",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "2670FC9B99792DDC88AD87A7ACB7B07D4AC94E6E40C9BBF6ABCC373DDA6E8695"
     }
-  ]
+  ],
+  "extraBounties": [
+    {
+      "targetPath": "gno.land/r/sys/users",
+      "ugnot": 2000000,
+      "txHash": "FC337B0E720F78EB411C87C4ED1506A062653B39C0E350A0D4236E527D563C5C"
+    },
+    {
+      "targetPath": "gno.land/r/gov/dao",
+      "ugnot": 5000000,
+      "txHash": "83EE8050C837F8F7F1BCFFBE183485B65BBE9C48396E284565318FCD46F2CB3A"
+    }
+  ],
+  "updatedAt": "2026-12-02T17:33:34.706Z"
 }
