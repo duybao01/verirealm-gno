@@ -92,7 +92,9 @@ cd explorer-worker && npx wrangler deploy
 | **Audit #9 (`gno.land/p/nt/ufmt/v0`)** | **100/100 (`Grade A+`)** · `NONE` | `2670FC9B99792DDC88AD87A7ACB7B07D4AC94E6E40C9BBF6ABCC373DDA6E8695` |
 | **Bounty Escrow #1 (`r/.../verirealm`)** | **`1 GNOT` locked** | `1F1ED9E4F1728E2C0D3003771FBA928F6F9B101F4BFD38FD7C9602C76967D1B5` |
 | **Bounty Escrow #2 (`gno.land/r/sys/users`)** | **`2 GNOT` locked** | `FC337B0E720F78EB411C87C4ED1506A062653B39C0E350A0D4236E527D563C5C` |
-| **Bounty Escrow #3 (`gno.land/r/gov/dao`)** | **`5 GNOT` locked (`8 GNOT` total!)** | `83EE8050C837F8F7F1BCFFBE183485B65BBE9C48396E284565318FCD46F2CB3A` |
+| **Bounty Escrow #3 (`gno.land/r/gov/dao`)** | **`5 GNOT` funded (`4.5 GNOT` remaining)** | `83EE8050C837F8F7F1BCFFBE183485B65BBE9C48396E284565318FCD46F2CB3A` |
+| **Peer Endorsement #1–#3 (Auditor #2)** | **`+3` consensus (`g12c5y...m34v`)** | `E461BA9CD5E8CDBBCC641D23381F678460C116750533671BFE30B620981D6048` |
+| **Live Bounty Payout (`ReleaseBounty`)** | **`0.500000 GNOT` paid via ephemeral `RealmSend`** | `554E6807E3A85A7D5B1D510B0C53A63E9CA409CA58A0C63292840F883F70A75A` |
 
 ---
 

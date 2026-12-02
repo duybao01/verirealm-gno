@@ -86,5 +86,34 @@
       "txHash": "83EE8050C837F8F7F1BCFFBE183485B65BBE9C48396E284565318FCD46F2CB3A"
     }
   ],
-  "updatedAt": "2026-12-02T17:33:34.706Z"
+  "updatedAt": "2026-12-02T17:33:34.706Z",
+  "lifecycleProof": {
+    "auditor2PublicAddress": "g12c5yqwngxk0ntamcmhgf0zjv04dd7e4t7sm34v",
+    "fundAuditor2TxHash": "43F2C76EC6A262BCBA71005BB3FF9FBC98C8C28EE1A3A253E9EE27B792D4204A",
+    "endorsements": [
+      {
+        "auditId": 1,
+        "endorser": "g12c5yqwngxk0ntamcmhgf0zjv04dd7e4t7sm34v",
+        "txHash": "E461BA9CD5E8CDBBCC641D23381F678460C116750533671BFE30B620981D6048"
+      },
+      {
+        "auditId": 2,
+        "endorser": "g12c5yqwngxk0ntamcmhgf0zjv04dd7e4t7sm34v",
+        "txHash": "1D5C99D9DF7D7B1CF579D2E202138642197A2C91B08AC0A8F69E3A6B92A6AF3E"
+      },
+      {
+        "auditId": 3,
+        "endorser": "g12c5yqwngxk0ntamcmhgf0zjv04dd7e4t7sm34v",
+        "txHash": "E53CA5CFE36CEF5C3E916E065DAE699B8A8A62C0E41D77D779159C9827D11E9C"
+      }
+    ],
+    "bountyRelease": {
+      "targetPath": "gno.land/r/gov/dao",
+      "recipient": "g12c5yqwngxk0ntamcmhgf0zjv04dd7e4t7sm34v",
+      "amountUgnot": 500000,
+      "findingRef": "GNO-02-cur-forwarding-verified",
+      "txHash": "554E6807E3A85A7D5B1D510B0C53A63E9CA409CA58A0C63292840F883F70A75A"
+    },
+    "verifiedAt": "2026-12-02T17:56:36.476Z"
+  }
 }
