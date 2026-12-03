@@ -48,4 +48,5 @@ jobs:
           mkdir -p /tmp/gno/examples/gno.land/p/verirealm /tmp/gno/examples/gno.land/r
           cp -r "$GITHUB_WORKSPACE/gno/p/verirealm/risk" /tmp/gno/examples/gno.land/p/verirealm/risk
           cp -r "$GITHUB_WORKSPACE/gno/r/verirealm" /tmp/gno/examples/gno.land/r/verirealm
-          /tmp/gno-bin test -v -root-dir /tmp/gno /tmp/gno/examples/gno.land/p/verirealm/risk /tmp/gno/examples/gno.land/r/verirealm
+          cd /tmp/gno/examples
+          /tmp/gno-bin test -v -root-dir /tmp/gno ./gno.land/p/verirealm/risk ./gno.land/r/verirealm
