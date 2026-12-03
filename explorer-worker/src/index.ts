@@ -1204,7 +1204,7 @@ function renderHtml(onyx: Awaited<ReturnType<typeof rpcStatus>>, origin: string)
     <div class="kpi hl">
       <div class="k">Live Composable Consumer</div>
       <div class="v" style="font-size:16px;font-family:var(--mono)"><a href="https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/safe_vault" target="_blank" rel="noreferrer">r/…/safe_vault ↗</a></div>
-      <div class="sub">2 ALLOWED · 1 BLOCKED (r/gnoland/blog)</div>
+      <div class="sub">2 ALLOWED · 1 BLOCKED (r/blog)</div>
     </div>
     <div class="kpi">
       <div class="k">15-Rule Engine &amp; MCP</div>
