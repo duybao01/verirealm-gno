@@ -7,13 +7,13 @@ import (
 	"gno.land/p/nt/testutils/v0"
 )
 
-func TestSubmitAuditAndTrustGate(t *testing.T) {
+func TestSubmitAuditAndTrustGate(cur realm, t *testing.T) {
 	auditor := testutils.TestAddress("auditor1")
 	peer := testutils.TestAddress("peer1")
 
 	testing.SetRealm(testing.NewUserRealm(auditor))
 	id := SubmitAudit(
-		cross,
+		cross(cur),
 		"gno.land/r/sys/users",
 		"sha256:9f86d081884c7d65",
 		0, 0, 0, 1,
@@ -33,7 +33,7 @@ func TestSubmitAuditAndTrustGate(t *testing.T) {
 	}
 
 	testing.SetRealm(testing.NewUserRealm(peer))
-	EndorseAudit(cross, id)
+	EndorseAudit(cross(cur), id)
 
 	home := Render("")
 	if !strings.Contains(home, "gno.land/r/sys/users") || !strings.Contains(home, "VERIFIED A+") {
@@ -45,16 +45,16 @@ func TestSubmitAuditAndTrustGate(t *testing.T) {
 	}
 }
 
-func TestCriticalFindingFailsTrustGate(t *testing.T) {
+func TestCriticalFindingFailsTrustGate(cur realm, t *testing.T) {
 	auditor := testutils.TestAddress("auditor2")
 	testing.SetRealm(testing.NewUserRealm(auditor))
 	SubmitAudit(
-		cross,
+		cross(cur),
 		"gno.land/r/demo/risky",
 		"sha256:deadbeef00001111",
 		1, 1, 0, 0,
 		"GNO-01,GNO-04",
-		"Persists banker in global state and skips IsUserCall on OriginSend.",
+		"Persists banker in global state and skips AssertOriginCall on OriginSend.",
 	)
 	if IsTrusted("gno.land/r/demo/risky", 40) {
 		t.Fatalf("realm with critical finding must never pass IsTrusted")

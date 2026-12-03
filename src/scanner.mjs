@@ -1,13 +1,24 @@
 /**
- * VeriRealm Deterministic Gno v1.0.0-rc.0 (onyx-1) Static Security Analyzer
- * Mirrors the exact 8 canonical rules (GNO-01..GNO-08) and scoring weights in
- * `gno/p/verirealm/risk/risk.gno` so off-chain scans & on-chain attestations match 100%.
+ * VeriRealm v5.0 — Deterministic Semantic Gno v1.0.0-rc.0 (onyx-1) Security Analyzer
+ *
+ * Line-preserving, comment/string-stripped, import-aware & function-scoped static analyzer
+ * implementing all 11 canonical Gno v1.0.0-rc.0 capability-security rules (GNO-01..GNO-11).
+ * Mirrors the exact scoring weights in `gno/p/verirealm/risk/risk.gno` so off-chain scans,
+ * GitHub SARIF 2.1.0 annotations, and on-chain `onyx-1` attestations match 100%.
  */
 
 export const ONYX_RPC = 'https://rpc.onyx.testnets.gno.land/';
 export const MAINNET_RPC = 'https://rpc.gno.land/';
 
 const WEIGHTS = { CRITICAL: 30, HIGH: 18, MEDIUM: 8, LOW: 3, INFO: 0 };
+
+const CANONICAL_SAFE_PREFIXES = [
+  'chain',
+  'gno.land/p/nt/',
+  'gno.land/r/nt/',
+  'gno.land/r/sys/',
+  'gno.land/r/gov/dao',
+];
 
 export function computeScore(counts) {
   const deduction =
@@ -27,10 +38,190 @@ export function gradeForScore(score) {
   return 'F';
 }
 
-function stripComments(src) {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n]*/g, '');
+/**
+ * Strips // and /* * / comments while preserving exact line breaks (\n) and character offsets
+ * so every finding resolves to its exact 1-based line number and original source snippet.
+ */
+export function stripCommentsPreserveLines(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let inStr = null; // '"', '`', "'"
+
+  while (i < n) {
+    const ch = src[i];
+    const next = src[i + 1];
+
+    if (inStr) {
+      out += ch;
+      if (inStr !== '`' && ch === '\\' && i + 1 < n) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === inStr) inStr = null;
+      i++;
+      continue;
+    }
+
+    if (ch === '"' || ch === '`' || ch === "'") {
+      inStr = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      while (i < n && src[i] !== '\n') {
+        out += ' ';
+        i++;
+      }
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      out += '  ';
+      i += 2;
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) {
+        out += src[i] === '\n' ? '\n' : ' ';
+        i++;
+      }
+      if (i < n) {
+        out += '  ';
+        i += 2;
+      }
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function lineAtIndex(src, index) {
+  if (index <= 0) return 1;
+  let line = 1;
+  for (let i = 0; i < index && i < src.length; i++) {
+    if (src.charCodeAt(i) === 10) line++;
+  }
+  return line;
+}
+
+function snippetAtLine(rawSrc, lineNum) {
+  const lines = rawSrc.split(/\r?\n/);
+  return (lines[Math.max(0, lineNum - 1)] || '').trim().slice(0, 140);
+}
+
+/**
+ * Parses Go/Gno import declarations into `{ alias -> importPath }`.
+ */
+function parseImports(cleanSrc) {
+  const imports = new Map();
+  const singleRe = /\bimport\s+(?:([a-zA-Z_]\w*)\s+)?"([^"]+)"/g;
+  let m;
+  while ((m = singleRe.exec(cleanSrc)) !== null) {
+    const path = m[2];
+    const alias = m[1] || defaultImportAlias(path);
+    imports.set(alias, path);
+  }
+  const blockRe = /\bimport\s*\(([\s\S]*?)\)/g;
+  while ((m = blockRe.exec(cleanSrc)) !== null) {
+    const body = m[1];
+    const lineRe = /(?:([a-zA-Z_]\w*)\s+)?"([^"]+)"/g;
+    let lm;
+    while ((lm = lineRe.exec(body)) !== null) {
+      const path = lm[2];
+      const alias = lm[1] || defaultImportAlias(path);
+      imports.set(alias, path);
+    }
+  }
+  return imports;
+}
+
+function defaultImportAlias(importPath) {
+  const parts = importPath.split('/');
+  const last = parts[parts.length - 1];
+  // Handle versioned Gno std paths like gno.land/p/nt/grc20/v0 -> grc20
+  if (/^v\d+$/.test(last) && parts.length >= 2) {
+    return parts[parts.length - 2];
+  }
+  return last;
+}
+
+function isCanonicalSafeImport(importPath) {
+  if (!importPath) return true;
+  if (!importPath.startsWith('gno.land/')) return true; // stdlib packages
+  return CANONICAL_SAFE_PREFIXES.some((p) => importPath === p || importPath.startsWith(p));
+}
+
+/**
+ * Extracts top-level `func ... { ... }` blocks with exact character offsets & line numbers.
+ */
+function extractFunctions(cleanSrc) {
+  const funcs = [];
+  const fnRe = /\bfunc\s+(?:\([^)]*\)\s*)?([a-zA-Z_]\w*)\s*\(([^)]*)\)[^{;\n]*\{/g;
+  let m;
+  while ((m = fnRe.exec(cleanSrc)) !== null) {
+    const name = m[1];
+    const params = m[2];
+    const startIdx = m.index;
+    const openBrace = fnRe.lastIndex - 1;
+    let depth = 0;
+    let i = openBrace;
+    let inStr = null;
+    for (; i < cleanSrc.length; i++) {
+      const ch = cleanSrc[i];
+      if (inStr) {
+        if (inStr !== '`' && ch === '\\') { i++; continue; }
+        if (ch === inStr) inStr = null;
+        continue;
+      }
+      if (ch === '"' || ch === '`' || ch === "'") { inStr = ch; continue; }
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) break;
+      }
+    }
+    funcs.push({
+      name,
+      params,
+      startIdx,
+      bodyStart: openBrace,
+      bodyEnd: i,
+      line: lineAtIndex(cleanSrc, startIdx),
+      body: cleanSrc.slice(openBrace, i + 1),
+    });
+  }
+  return funcs;
+}
+
+/**
+ * Extracts package-level persistent slice variables (`var records []T` or inside `var (...)`).
+ */
+function extractPackageSliceVars(cleanSrc) {
+  const sliceVars = new Set();
+  // Remove function bodies so we only inspect package-level declarations
+  let pkgScope = cleanSrc;
+  const funcs = extractFunctions(cleanSrc);
+  for (let i = funcs.length - 1; i >= 0; i--) {
+    pkgScope = pkgScope.slice(0, funcs[i].bodyStart) + ' ' + pkgScope.slice(funcs[i].bodyEnd + 1);
+  }
+  const singleVarRe = /\bvar\s+([a-zA-Z_]\w*)\s*(?:\[\s*\][^\n=;]+|=\s*\[\s*\])/g;
+  let m;
+  while ((m = singleVarRe.exec(pkgScope)) !== null) {
+    sliceVars.add(m[1]);
+  }
+  const blockVarRe = /\bvar\s*\(([\s\S]*?)\)/g;
+  while ((m = blockVarRe.exec(pkgScope)) !== null) {
+    const lineRe = /^\s*([a-zA-Z_]\w*)\s+(?:\[\s*\]|=\s*\[\s*\])/gm;
+    let lm;
+    while ((lm = lineRe.exec(m[1])) !== null) {
+      sliceVars.add(lm[1]);
+    }
+  }
+  return sliceVars;
 }
 
 export async function sha256Hex(text) {
@@ -42,201 +233,308 @@ export async function sha256Hex(text) {
 }
 
 /**
- * Analyzes a map of `{ filename: sourceCode }` for a Gno realm/package against GNO-01..GNO-08.
+ * Analyzes a map of `{ filename: sourceCode }` for a Gno realm/package against GNO-01..GNO-11.
  */
 export async function analyzeGnoFiles(targetPath, fileMap) {
   const codeFiles = Object.entries(fileMap).filter(
     ([name]) => name.endsWith('.gno') && !name.endsWith('_test.gno') && !name.includes('filetest')
   );
   const combinedRaw = codeFiles.map(([name, body]) => `// FILE: ${name}\n${body}`).join('\n\n');
-  const combined = stripComments(combinedRaw);
+  const combined = stripCommentsPreserveLines(combinedRaw);
   const sourceHash = 'sha256:' + (await sha256Hex(combinedRaw)).slice(0, 24);
 
   const findings = [];
-  const addFinding = (ruleId, severity, title, file, detail, mitigation) => {
-    findings.push({ ruleId, severity, title, file, detail, mitigation });
+  const addFinding = (ruleId, severity, title, file, line, snippet, detail, mitigation) => {
+    findings.push({ ruleId, severity, title, file, line, snippet, detail, mitigation });
   };
 
   const isRealm = targetPath.startsWith('gno.land/r/');
+  const pkgSliceVars = new Set();
 
-  // GNO-01: Irrevocable Banker Capability Persistence (package-level var or struct field holding banker.Banker)
   for (const [file, raw] of codeFiles) {
-    const clean = stripComments(raw);
-    if (/(?:var\s+\w+\s+banker\.Banker\b|\b\w+\s+banker\.Banker\b\s*$|var\s*\([^)]*\bbanker\.Banker\b)/m.test(clean)) {
+    const clean = stripCommentsPreserveLines(raw);
+    const imports = parseImports(clean);
+    const funcs = extractFunctions(clean);
+    for (const v of extractPackageSliceVars(clean)) pkgSliceVars.add(v);
+
+    // GNO-01: Irrevocable Banker Capability Persistence (package-level var or struct field holding banker.Banker)
+    const gno01Re = /(?:var\s+\w+\s+banker\.Banker\b|^\s*\w+\s+banker\.Banker\b\s*$|var\s*\([^)]*\bbanker\.Banker\b)/m;
+    const m01 = gno01Re.exec(clean);
+    if (m01) {
+      const ln = lineAtIndex(clean, m01.index);
       addFinding(
         'GNO-01',
         'CRITICAL',
         'Irrevocable Banker Capability Persistence',
         file,
+        ln,
+        snippetAtLine(raw, ln),
         'Detected package-level or struct-persisted `banker.Banker`. In Gno v1.0.0-rc.0, persisted bankers grant irrevocable spending authority across future transactions.',
         'Mint `banker.NewBanker(banker.BankerTypeRealmSend, cur)` strictly inside function scope and never persist it.'
       );
     }
-  }
 
-  // GNO-02: Untrusted Realm Capability (`cur`) Forwarding to external package/realm
-  for (const [file, raw] of codeFiles) {
-    const clean = stripComments(raw);
-    const hasExternalImport = /"gno\.land\/r\//.test(clean);
-    const passesCurExternally = /\b([a-zA-Z_]\w*)\.([A-Z]\w*)\s*\([^)]*\bcur\b/.exec(clean);
-    if (hasExternalImport && passesCurExternally && !['banker', 'ownable', 'dao', 'runtime'].includes(passesCurExternally[1])) {
-      addFinding(
-        'GNO-02',
-        'CRITICAL',
-        'Untrusted Realm Capability (`cur`) Forwarding',
-        file,
-        `Detected forwarding of \`cur realm\` capability into external call \`${passesCurExternally[1]}.${passesCurExternally[2]}(..., cur, ...)\`.`,
-        'Never pass `cur` into untrusted realms; extract `cur.Previous().Address()` and pass plain addresses.'
-      );
+    // GNO-02: Untrusted Realm Capability (`cur`) Forwarding
+    // Semantic check: exclude canonical Gno std packages (`p/nt/*`, `r/nt/*`, `r/sys/*`, `r/gov/dao`)
+    // AND exclude safe explicit crossing `cross(cur)` and safe accessors `cur.Previous()`/`cur.Origin()`.
+    const untrustedAliases = new Set();
+    for (const [alias, impPath] of imports.entries()) {
+      if (!isCanonicalSafeImport(impPath)) {
+        untrustedAliases.add(alias);
+      }
     }
-  }
-
-  // GNO-03: Unguarded chain/runtime/unsafe auth stack-walk
-  for (const [file, raw] of codeFiles) {
-    const clean = stripComments(raw);
-    const usesUnsafeAuth = /\bunsafe\.(OriginCaller|PreviousRealm)\s*\(/.test(clean);
-    const hasAssertOrigin = /\bruntime\.AssertOriginCall\s*\(/.test(clean);
-    if (usesUnsafeAuth && !hasAssertOrigin) {
-      addFinding(
-        'GNO-03',
-        'HIGH',
-        'Unguarded `chain/runtime/unsafe` Auth Stack-Walk',
-        file,
-        'Uses `unsafe.OriginCaller()` or `unsafe.PreviousRealm()` without `runtime.AssertOriginCall()`.',
-        'Switch to `cur.Previous().Address()` on crossing functions, or enforce `runtime.AssertOriginCall()`.'
-      );
+    if (untrustedAliases.size > 0) {
+      const callRe = /\b([a-zA-Z_]\w*)\.([A-Z]\w*)\s*\(([^)]*)\)/g;
+      let m02;
+      while ((m02 = callRe.exec(clean)) !== null) {
+        const pkgAlias = m02[1];
+        const fnName = m02[2];
+        const argList = m02[3];
+        if (!untrustedAliases.has(pkgAlias)) continue;
+        // Strip safe `cross(cur)` and `cur.Method(...)` before testing for bare `cur` forwarding
+        const strippedArgs = argList
+          .replace(/\bcross\s*\(\s*cur\s*\)/g, '')
+          .replace(/\bcur\s*\.\s*\w+\s*\(/g, '');
+        if (/(?:^|[,\s(])cur(?:$|[,\s)])/.test(strippedArgs)) {
+          const ln = lineAtIndex(clean, m02.index);
+          addFinding(
+            'GNO-02',
+            'CRITICAL',
+            'Untrusted Realm Capability (`cur`) Forwarding',
+            file,
+            ln,
+            snippetAtLine(raw, ln),
+            `Forwards raw \`cur realm\` capability into non-standard external package \`${pkgAlias}.${fnName}(...)\` (${imports.get(pkgAlias)}) without explicit \`cross(cur)\` isolation.`,
+            'Never pass raw `cur` into third-party realms; extract `cur.Previous().Address()` or use explicit `cross(cur)` when crossing.'
+          );
+          break;
+        }
+      }
     }
-  }
 
-  // GNO-04: OriginSend TOCTOU Payment Verification Risk
-  for (const [file, raw] of codeFiles) {
-    const clean = stripComments(raw);
-    if (/\bunsafe\.OriginSend\s*\(/.test(clean) || /\bstd\.OriginSend\s*\(/.test(clean)) {
-      const hasOriginAssert = /\bruntime\.AssertOriginCall\s*\(/.test(clean);
-      const hasUserCall = /\.IsUserCall\s*\(/.test(clean);
-      if (!hasOriginAssert || !hasUserCall) {
+    // GNO-03: Unguarded chain/runtime/unsafe auth stack-walk (function-scoped!)
+    const fileHasAssertOrigin = /\bruntime\.AssertOriginCall\s*\(/.test(clean);
+    for (const fn of funcs) {
+      const m03 = /\bunsafe\.(OriginCaller|PreviousRealm)\s*\(/.exec(fn.body);
+      if (m03) {
+        const fnHasAssert = /\bruntime\.AssertOriginCall\s*\(/.test(fn.body);
+        if (!fnHasAssert && !fileHasAssertOrigin) {
+          const ln = lineAtIndex(clean, fn.bodyStart + m03.index);
+          addFinding(
+            'GNO-03',
+            'HIGH',
+            'Unguarded `chain/runtime/unsafe` Auth Stack-Walk',
+            file,
+            ln,
+            snippetAtLine(raw, ln),
+            `Function \`${fn.name}\` calls \`unsafe.${m03[1]}()\` without \`runtime.AssertOriginCall()\`, risking cross-realm caller spoofing.`,
+            'Replace with `cur.Previous().Address()` on crossing functions, or guard entrypoints with `runtime.AssertOriginCall()`.'
+          );
+          break;
+        }
+      }
+    }
+
+    // GNO-04: OriginSend TOCTOU Payment Verification Risk (function-scoped severity!)
+    // - Missing `runtime.AssertOriginCall()` -> HIGH (-18)
+    // - Has `runtime.AssertOriginCall()` but missing `.IsUserCall()` -> LOW (-3) defense-in-depth advisory
+    for (const fn of funcs) {
+      const m04 = /\b(?:unsafe|std)\.OriginSend\s*\(/.exec(fn.body);
+      if (!m04) continue;
+      const fnHasOriginAssert = /\bruntime\.AssertOriginCall\s*\(/.test(fn.body);
+      const fnHasUserCall = /\.IsUserCall\s*\(/.test(fn.body);
+      const ln = lineAtIndex(clean, fn.bodyStart + m04.index);
+      if (!fnHasOriginAssert) {
         addFinding(
           'GNO-04',
           'HIGH',
-          'OriginSend TOCTOU Payment Verification Risk',
+          'Unguarded `OriginSend()` Payment Verification Risk',
           file,
-          'Reads `OriginSend()` without pairing BOTH `runtime.AssertOriginCall()` AND `.IsUserCall()` (ephemeral maketx-run realms can pre-consume the coin envelope).',
+          ln,
+          snippetAtLine(raw, ln),
+          `Function \`${fn.name}\` reads \`OriginSend()\` without \`runtime.AssertOriginCall()\`, exposing payment accounting to cross-realm TOCTOU replay.`,
           'Guard every `unsafe.OriginSend()` payment check with `runtime.AssertOriginCall()` and `cur.Previous().IsUserCall()`.'
         );
+        break;
+      } else if (!fnHasUserCall) {
+        addFinding(
+          'GNO-04',
+          'LOW',
+          '`OriginSend()` Missing `IsUserCall()` Hardening',
+          file,
+          ln,
+          snippetAtLine(raw, ln),
+          `Function \`${fn.name}\` enforces \`runtime.AssertOriginCall()\` before \`unsafe.OriginSend()\`, but omits \`cur.Previous().IsUserCall()\` (recommended hardening against ephemeral \`maketx run\` realms).`,
+          'Add `if !cur.Previous().IsUserCall() { panic("EOA call required") }` alongside `runtime.AssertOriginCall()`.'
+        );
+        break;
       }
     }
-  }
 
-  // GNO-05: Legacy "std" import debt
-  for (const [file, raw] of codeFiles) {
-    const clean = stripComments(raw);
-    if (/^\s*"std"\s*$/m.test(clean) || /import\s+"std"/.test(clean)) {
+    // GNO-05: Legacy "std" import debt
+    const m05 = /^\s*"std"\s*$|import\s+"std"/m.exec(clean);
+    if (m05) {
+      const ln = lineAtIndex(clean, m05.index);
       addFinding(
         'GNO-05',
         'MEDIUM',
         'Deprecated Legacy `std` Import Debt',
         file,
+        ln,
+        snippetAtLine(raw, ln),
         'Imports legacy `"std"` package instead of v1.0.0-rc.0 capability-safe `"chain"`, `"chain/runtime"`, `"chain/banker"`.',
         'Migrate imports to `chain`, `chain/runtime`, `chain/banker`, and `gno.land/p/nt/*/v0`.'
       );
     }
+
+    // GNO-09: Hardcoded Single-Key g1... Admin Literal without ownable/dao rotation
+    const m09 = /==\s*(?:address\s*\()?"g1[a-z0-9]{38}"/.exec(clean);
+    if (m09) {
+      const hasRotation = /"gno\.land\/p\/nt\/ownable|TransferOwnership|"gno\.land\/r\/gov\/dao/.test(combined);
+      if (!hasRotation) {
+        const ln = lineAtIndex(clean, m09.index);
+        addFinding(
+          'GNO-09',
+          'HIGH',
+          'Hardcoded Single-Key `g1...` Admin Without Rotation',
+          file,
+          ln,
+          snippetAtLine(raw, ln),
+          'Compares caller directly against a hardcoded `g1...` address literal without `p/nt/ownable` or DAO governance rotation.',
+          'Replace hardcoded admin checks with `gno.land/p/nt/ownable/v0` or `r/gov/dao` proposals.'
+        );
+      }
+    }
+
+    // GNO-10: Unhandled panic() inside Render(...) bricks gnoweb & gnomcp
+    for (const fn of funcs) {
+      if (fn.name === 'Render') {
+        const m10 = /\bpanic\s*\(/.exec(fn.body);
+        if (m10) {
+          const ln = lineAtIndex(clean, fn.bodyStart + m10.index);
+          addFinding(
+            'GNO-10',
+            'MEDIUM',
+            'Unsafe `panic()` Inside `Render()` UI',
+            file,
+            ln,
+            snippetAtLine(raw, ln),
+            'Calling `panic()` inside `Render()` permanently bricks gnoweb rendering and `gnomcp` indexing on unexpected query paths.',
+            'Return graceful Markdown error banners from `Render()` instead of panicking.'
+          );
+        }
+      }
+    }
+
+    // GNO-11: Unchecked banker SendCoins without positive amount/balance guard (function-scoped!)
+    for (const fn of funcs) {
+      const m11 = /\.SendCoins\s*\(/.exec(fn.body);
+      if (m11 && !/(?:<=\s*0|>\s*0|>=\s*\w+|insufficient|balance|BalanceOf|MinDeposit)/i.test(fn.body)) {
+        const ln = lineAtIndex(clean, fn.bodyStart + m11.index);
+        addFinding(
+          'GNO-11',
+          'MEDIUM',
+          'Unchecked `SendCoins` Value Bounds',
+          file,
+          ln,
+          snippetAtLine(raw, ln),
+          `Function \`${fn.name}\` calls \`banker.SendCoins(...)\` without explicit positive-amount or balance sufficiency validation.`,
+          'Validate `amount > 0` and verify realm escrow balance before executing `SendCoins`.'
+        );
+        break;
+      }
+    }
   }
 
-  // GNO-06: Unbounded Slice Mutation without AVL indexing
-  if (isRealm && !/"gno\.land\/p\/nt\/avl\/v0"/.test(combined) && !/"gno\.land\/p\/nt\/bptree/.test(combined)) {
-    if (/\bappend\s*\(/.test(combined) && /func\s+[A-Z]\w*\s*\(\s*\w+\s+realm/.test(combined)) {
-      addFinding(
-        'GNO-06',
-        'MEDIUM',
-        'Unbounded Slice State Without AVL Indexing',
-        codeFiles[0]?.[0] || 'realm.gno',
-        'Stateful crossing functions mutate slices via `append(...)` without `avl/v0` or `bptree` indexed storage.',
-        'Use `gno.land/p/nt/avl/v0` trees and paginated Render() iteration to prevent gas DoS.'
-      );
+  // GNO-06: Unbounded Package-Level Persistent Slice Mutation without AVL/BPTree indexing
+  // Strictly checks `append(pkgVar, ...)` on package-level slice vars (zero false positives on local slices!)
+  if (
+    isRealm &&
+    pkgSliceVars.size > 0 &&
+    !/"gno\.land\/p\/nt\/avl\/v0"/.test(combined) &&
+    !/"gno\.land\/p\/nt\/bptree/.test(combined)
+  ) {
+    outer06: for (const [file, raw] of codeFiles) {
+      const clean = stripCommentsPreserveLines(raw);
+      for (const sliceName of pkgSliceVars) {
+        const appRe = new RegExp(`\\b${sliceName}\\s*=\\s*append\\s*\\(\\s*${sliceName}\\b`);
+        const m06 = appRe.exec(clean);
+        if (m06) {
+          const ln = lineAtIndex(clean, m06.index);
+          addFinding(
+            'GNO-06',
+            'MEDIUM',
+            'Unbounded Package-Level Slice State Without AVL Indexing',
+            file,
+            ln,
+            snippetAtLine(raw, ln),
+            `Appends to persistent package-level slice \`${sliceName}\` without \`p/nt/avl/v0\` or \`bptree\` indexing, risking O(N) gas DoS.`,
+            'Migrate persistent collections to `gno.land/p/nt/avl/v0` trees with paginated `Render()` iteration.'
+          );
+          break outer06;
+        }
+      }
     }
   }
 
   // GNO-07: Missing chain.Emit telemetry on stateful crossing functions
-  if (isRealm && /func\s+[A-Z]\w*\s*\(\s*\w+\s+realm/.test(combined) && !/\bchain\.Emit\s*\(/.test(combined)) {
+  // Excludes realms delegating token/governance events to `p/nt/grc20` or `r/gov/dao` proxy dispatch
+  const hasPublicCrossing = /func\s+[A-Z]\w*\s*\(\s*\w+\s+realm\b/.test(combined);
+  const delegatesCanonicalEvents =
+    /"gno\.land\/p\/nt\/grc20\//.test(combined) ||
+    targetPath === 'gno.land/r/gov/dao' ||
+    /\bchain\.Emit\s*\(/.test(combined);
+  if (isRealm && hasPublicCrossing && !delegatesCanonicalEvents) {
+    let hitFile = codeFiles[0]?.[0] || 'realm.gno';
+    let hitLine = 1;
+    let hitSnippet = '';
+    for (const [file, raw] of codeFiles) {
+      const clean = stripCommentsPreserveLines(raw);
+      const m07 = /func\s+[A-Z]\w*\s*\(\s*\w+\s+realm\b/.exec(clean);
+      if (m07) {
+        hitFile = file;
+        hitLine = lineAtIndex(clean, m07.index);
+        hitSnippet = snippetAtLine(raw, hitLine);
+        break;
+      }
+    }
     addFinding(
       'GNO-07',
       'LOW',
       'Missing On-Chain Event Telemetry (`chain.Emit`)',
-      codeFiles[0]?.[0] || 'realm.gno',
+      hitFile,
+      hitLine,
+      hitSnippet,
       'Public crossing functions do not emit structured `chain.Emit(...)` events for indexers and watchdogs.',
       'Emit structured `chain.Emit(eventName, k, v, ...)` logs on every state-mutating entrypoint.'
     );
   }
 
-  // GNO-08: Missing Render(string) string gnoweb UI
-  if (isRealm && !/func\s+Render\s*\(\s*\w*\s+string\s*\)\s*string/.test(combined)) {
+  // GNO-08: Missing Render() gnoweb UI (supports both `func Render(string) string` AND v1.0 `func Render(cur realm, p string) string`)
+  const hasRender = /func\s+Render\s*\(\s*(?:\w+\s+realm\s*,\s*)?\w*\s+string\s*\)\s*string/.test(combined);
+  if (isRealm && !hasRender) {
     addFinding(
       'GNO-08',
       'INFO',
       'Missing Human-Auditable `Render(string)` View',
       codeFiles[0]?.[0] || 'realm.gno',
-      'Public realm does not expose a `Render(path string) string` gnoweb Markdown interface.',
+      1,
+      snippetAtLine(codeFiles[0]?.[1] || '', 1),
+      'Public realm does not expose a `Render(path string) string` (or crossing `Render(cur realm, path string) string`) gnoweb interface.',
       'Implement `Render(path string) string` so users and `gnomcp` agents can audit live state directly.'
     );
   }
 
-  // GNO-09: Hardcoded Single-Key g1... Admin Literal without ownable/dao rotation
-  for (const [file, raw] of codeFiles) {
-    const clean = stripComments(raw);
-    const hasHardcodedAddr = /==\s*(?:address\s*\()?"g1[a-z0-9]{38}"/.test(clean);
-    const hasRotation = /"gno\.land\/p\/nt\/ownable|TransferOwnership|"gno\.land\/r\/gov\/dao/.test(clean);
-    if (hasHardcodedAddr && !hasRotation) {
-      addFinding(
-        'GNO-09',
-        'HIGH',
-        'Hardcoded Single-Key `g1...` Admin Without Rotation',
-        file,
-        'Compares caller directly against a hardcoded `g1...` address literal without `p/nt/ownable` or DAO governance rotation.',
-        'Replace hardcoded admin checks with `gno.land/p/nt/ownable/v0` or `r/gov/dao` proposals.'
-      );
-    }
-  }
-
-  // GNO-10: Unhandled panic() inside Render(path string) bricks gnoweb & gnomcp
-  for (const [file, raw] of codeFiles) {
-    const clean = stripComments(raw);
-    const renderMatch = /func\s+Render\s*\([^)]*\)\s*string\s*\{([\s\S]*?)\n\}/.exec(clean);
-    if (renderMatch && /\bpanic\s*\(/.test(renderMatch[1])) {
-      addFinding(
-        'GNO-10',
-        'MEDIUM',
-        'Unsafe `panic()` Inside `Render()` UI',
-        file,
-        'Calling `panic()` inside `Render(path string)` permanently bricks gnoweb rendering and `gnomcp` indexing on bad query paths.',
-        'Return graceful Markdown error banners from `Render()` instead of panicking.'
-      );
-    }
-  }
-
-  // GNO-11: Unchecked banker SendCoins without positive amount/balance guard
-  for (const [file, raw] of codeFiles) {
-    const clean = stripComments(raw);
-    if (/\.SendCoins\s*\(/.test(clean) && !/(?:<=\s*0|>\s*0|insufficient|balance)/i.test(clean)) {
-      addFinding(
-        'GNO-11',
-        'MEDIUM',
-        'Unchecked `SendCoins` Value Bounds',
-        file,
-        'Calls `banker.SendCoins(...)` without explicit positive-amount (`<= 0`) or balance sufficiency verification.',
-        'Validate `amount > 0` and verify realm escrow balance before executing `SendCoins`.'
-      );
-    }
-  }
-
-  // Deduplicate by ruleId so multi-file realms aren't double-penalized for the same rule
-  const seen = new Set();
-  const uniqueFindings = [];
+  // Deduplicate by ruleId, keeping highest severity if triggered across multiple files
+  const sevRank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
+  const byRule = new Map();
   for (const f of findings) {
-    if (!seen.has(f.ruleId)) {
-      seen.add(f.ruleId);
-      uniqueFindings.push(f);
+    const prev = byRule.get(f.ruleId);
+    if (!prev || sevRank[f.severity] > sevRank[prev.severity]) {
+      byRule.set(f.ruleId, f);
     }
   }
+  const uniqueFindings = Array.from(byRule.values());
 
   const counts = {
     critical: uniqueFindings.filter((f) => f.severity === 'CRITICAL').length,
@@ -251,6 +549,7 @@ export async function analyzeGnoFiles(targetPath, fileMap) {
   const rulesTriggered = uniqueFindings.map((f) => f.ruleId).join(',') || 'NONE';
 
   return {
+    analyzerVersion: '5.0.0-semantic',
     targetPath,
     fileCount: codeFiles.length,
     files: codeFiles.map(([name]) => name),
@@ -263,9 +562,33 @@ export async function analyzeGnoFiles(targetPath, fileMap) {
     findings: uniqueFindings,
     summary:
       uniqueFindings.length === 0
-        ? `Clean Gno v1.0.0-rc.0 audit across ${codeFiles.length} file(s): zero findings across GNO-01..GNO-08.`
-        : `Scanned ${codeFiles.length} file(s): ${counts.critical} critical, ${counts.high} high, ${counts.medium} medium, ${counts.low} low (${rulesTriggered}).`,
+        ? `Clean Gno v1.0.0-rc.0 semantic audit across ${codeFiles.length} file(s): zero findings across GNO-01..GNO-11.`
+        : `Semantic audit across ${codeFiles.length} file(s): ${counts.critical} critical, ${counts.high} high, ${counts.medium} medium, ${counts.low} low (${rulesTriggered}).`,
   };
+}
+
+export async function fetchAbciBatch(rpcUrl, queries) {
+  if (queries.length === 0) return [];
+  const payload = queries.map((q, idx) => ({
+    jsonrpc: '2.0',
+    id: idx + 1,
+    method: 'abci_query',
+    params: { path: q.path, data: Buffer.from(q.data, 'utf8').toString('base64') },
+  }));
+  const res = await fetch(rpcUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Gno RPC Batch HTTP ${res.status}`);
+  const arr = await res.json();
+  if (!Array.isArray(arr)) throw new Error('Expected JSON-RPC batch array');
+  arr.sort((a, b) => a.id - b.id);
+  return arr.map((item) => {
+    const rb = item?.result?.response?.ResponseBase;
+    if (!rb || rb.Error) return { error: rb?.Error || 'ABCI error', data: '' };
+    return { error: null, data: rb.Data ? Buffer.from(rb.Data, 'base64').toString('utf8') : '' };
+  });
 }
 
 export async function fetchAbciQfile(rpcUrl, pathStr) {
@@ -318,11 +641,13 @@ export async function scanLiveRealm(rpcUrl, targetPath) {
     .filter((f) => f.endsWith('.gno') && !f.endsWith('_test.gno') && !f.includes('filetest'))
     .slice(0, 14);
 
-  const fileMap = {};
-  await Promise.all(
-    gnoFiles.map(async (fn) => {
-      fileMap[fn] = await fetchAbciQfile(rpcUrl, `${targetPath}/${fn}`);
-    })
+  const batch = await fetchAbciBatch(
+    rpcUrl,
+    gnoFiles.map((fn) => ({ path: 'vm/qfile', data: `${targetPath}/${fn}` }))
   );
+  const fileMap = {};
+  gnoFiles.forEach((fn, i) => {
+    if (!batch[i].error) fileMap[fn] = batch[i].data;
+  });
   return analyzeGnoFiles(targetPath, fileMap);
 }

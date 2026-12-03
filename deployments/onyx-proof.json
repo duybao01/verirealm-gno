@@ -26,10 +26,11 @@
     },
     {
       "targetPath": "gno.land/r/gov/dao",
-      "score": 70,
-      "grade": "C",
-      "rulesTriggered": "GNO-02,GNO-08",
-      "txHash": "ADB9E642C443A353818A0661764CE162388A2710A9DB8E91C392E2546104F8BE"
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "550376D94BAED2ED8480F865E4D6899B90478515248902BF83469913014D2E63",
+      "analyzerVersion": "5.0.0-semantic"
     },
     {
       "targetPath": "gno.land/p/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm/risk",
@@ -47,10 +48,11 @@
     },
     {
       "targetPath": "gno.land/r/sys/params",
-      "score": 92,
-      "grade": "A",
-      "rulesTriggered": "GNO-06",
-      "txHash": "DDD367742FC514FAD8AF5E7218665B84522882B622EC5F601AF6D0ABBBBF15A1"
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "5C9E222BF96264DFE5356927A9EC417B059C78AF6BAC14BF6ED8247E6FD8D272",
+      "analyzerVersion": "5.0.0-semantic"
     },
     {
       "targetPath": "gno.land/p/nt/ownable/v0",
@@ -75,10 +77,11 @@
     },
     {
       "targetPath": "gno.land/r/gnoland/wugnot",
-      "score": 49,
-      "grade": "F",
-      "rulesTriggered": "GNO-02,GNO-04,GNO-07",
-      "txHash": "E06207C301CE89B93A83A33226A5B8CD590DDE759BC5A0729D2138C9CB2DBF9B"
+      "score": 97,
+      "grade": "A+",
+      "rulesTriggered": "GNO-04",
+      "txHash": "2768D9845EEFDD9EB62276F86F078516D4F46296F6556DB6834AB3BB3D30EE7F",
+      "analyzerVersion": "5.0.0-semantic"
     },
     {
       "targetPath": "gno.land/r/sys/names",
@@ -93,6 +96,22 @@
       "grade": "A+",
       "rulesTriggered": "NONE",
       "txHash": "6CF71926F5CC6C2106F55E4F7873B4C818847BF483A220E5FD8987E3A79E5688"
+    },
+    {
+      "targetPath": "gno.land/r/gnoland/blog",
+      "score": 79,
+      "grade": "B",
+      "rulesTriggered": "GNO-03,GNO-07",
+      "txHash": "CA8186FD4557D10DF8CBC52F67460B3CD5A59994FD76FD2E96F3E996121A0B5B",
+      "analyzerVersion": "5.0.0-semantic"
+    },
+    {
+      "targetPath": "gno.land/r/nt/grc20reg/v0",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "57A4643CCD28A3207CC82577806887D2D0590BEDBBCB1D0783802BA34C05890E",
+      "analyzerVersion": "5.0.0-semantic"
     }
   ],
   "extraBounties": [
@@ -107,7 +126,7 @@
       "txHash": "83EE8050C837F8F7F1BCFFBE183485B65BBE9C48396E284565318FCD46F2CB3A"
     }
   ],
-  "updatedAt": "2026-12-02T17:33:34.706Z",
+  "updatedAt": "2026-12-03T02:54:52.657Z",
   "lifecycleProof": {
     "auditor2PublicAddress": "g12c5yqwngxk0ntamcmhgf0zjv04dd7e4t7sm34v",
     "fundAuditor2TxHash": "43F2C76EC6A262BCBA71005BB3FF9FBC98C8C28EE1A3A253E9EE27B792D4204A",
@@ -136,5 +155,6 @@
       "txHash": "554E6807E3A85A7D5B1D510B0C53A63E9CA409CA58A0C63292840F883F70A75A"
     },
     "verifiedAt": "2026-12-02T17:56:36.476Z"
-  }
+  },
+  "analyzerVersion": "5.0.0-semantic"
 }

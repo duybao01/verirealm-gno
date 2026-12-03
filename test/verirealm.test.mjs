@@ -23,34 +23,37 @@ test('VeriRealm self-audit: our own r/verirealm & p/verirealm/risk score 100/100
   assert.equal(report.findings.length, 0);
 });
 
-test('VeriRealm scanner detects GNO-01 (persisted banker), GNO-03 (unsafe auth) & GNO-04 (OriginSend TOCTOU)', async () => {
+test('Semantic scanner detects GNO-01, GNO-02, GNO-03, GNO-04 & GNO-06 with exact line numbers', async () => {
   const vulnerableRealm = {
-    'vault.gno': `
-package badvault
+    'vault.gno': `package badvault
 
 import (
   "chain/banker"
   "chain/runtime/unsafe"
+  "gno.land/r/thirdparty/untrusted"
 )
 
 var cachedBanker banker.Banker
+var deposits []int64
 
 func Deposit(cur realm) {
   sent := unsafe.OriginSend().AmountOf("ugnot")
   caller := unsafe.OriginCaller()
-  _ = sent
-  _ = caller
+  untrusted.Forward(cur, caller)
+  deposits = append(deposits, sent)
 }
 `,
   };
 
   const report = await analyzeGnoFiles('gno.land/r/demo/badvault', vulnerableRealm);
-  const ids = report.findings.map((f) => f.ruleId);
-  assert.ok(ids.includes('GNO-01'), 'Must detect persisted banker.Banker');
-  assert.ok(ids.includes('GNO-03'), 'Must detect unguarded unsafe.OriginCaller');
-  assert.ok(ids.includes('GNO-04'), 'Must detect OriginSend without AssertOriginCall + IsUserCall');
+  const byId = Object.fromEntries(report.findings.map((f) => [f.ruleId, f]));
+  assert.ok(byId['GNO-01'] && byId['GNO-01'].line === 9, `Expected GNO-01 at L9, got ${JSON.stringify(byId['GNO-01'])}`);
+  assert.ok(byId['GNO-02'] && byId['GNO-02'].line === 15, `Expected GNO-02 at L15, got ${JSON.stringify(byId['GNO-02'])}`);
+  assert.ok(byId['GNO-03'] && byId['GNO-03'].line === 14, `Expected GNO-03 at L14, got ${JSON.stringify(byId['GNO-03'])}`);
+  assert.ok(byId['GNO-04'] && byId['GNO-04'].severity === 'HIGH' && byId['GNO-04'].line === 13);
+  assert.ok(byId['GNO-06'] && byId['GNO-06'].line === 16, `Expected GNO-06 at L16, got ${JSON.stringify(byId['GNO-06'])}`);
   assert.equal(report.passedTrustGate80, false);
-  assert.ok(report.score <= 40, `Vulnerable vault score should be <= 40, got ${report.score}`);
+  assert.equal(report.score, 0);
 });
 
 test('Score & grade formulas match gno/p/verirealm/risk/risk.gno identically', () => {
@@ -61,15 +64,34 @@ test('Score & grade formulas match gno/p/verirealm/risk/risk.gno identically', (
   assert.equal(computeScore({ critical: 5, high: 0, medium: 0, low: 0 }), 0);
 });
 
-test('Live onyx-1 RPC integration: scans real deployed gno.land/r/sys/users on-chain', async () => {
-  const report = await scanLiveRealm(ONYX_RPC, 'gno.land/r/sys/users');
-  assert.equal(report.targetPath, 'gno.land/r/sys/users');
-  assert.ok(report.fileCount >= 4, `Expected >=4 .gno files on onyx-1, got ${report.fileCount}`);
-  assert.ok(report.sourceHash.startsWith('sha256:'));
-  assert.ok(report.score >= 70 && report.score <= 100);
+test('Zero false positives on live onyx-1 core realms (wugnot, gov/dao, sys/params, sys/users)', async () => {
+  const [wugnot, dao, params, users] = await Promise.all([
+    scanLiveRealm(ONYX_RPC, 'gno.land/r/gnoland/wugnot'),
+    scanLiveRealm(ONYX_RPC, 'gno.land/r/gov/dao'),
+    scanLiveRealm(ONYX_RPC, 'gno.land/r/sys/params'),
+    scanLiveRealm(ONYX_RPC, 'gno.land/r/sys/users'),
+  ]);
+  // wugnot uses canonical grc20 + cross(cur) + AssertOriginCall -> 97/100 (only LOW IsUserCall hardening advisory)
+  assert.equal(wugnot.counts.critical, 0, `wugnot must not have false CRITICAL: ${JSON.stringify(wugnot.findings)}`);
+  assert.ok(wugnot.score >= 95, `wugnot should score >=95, got ${wugnot.score}`);
+  // gov/dao uses crossing Render(cur realm, p string) -> zero false GNO-02 / GNO-08
+  assert.equal(dao.counts.critical, 0, `gov/dao must not have false CRITICAL: ${JSON.stringify(dao.findings)}`);
+  assert.ok(dao.score >= 95, `gov/dao should score >=95, got ${dao.score}`);
+  // sys/params only appends to local function slices -> zero false GNO-06
+  assert.equal(params.score, 100, `sys/params should score 100, got ${JSON.stringify(params.findings)}`);
+  assert.equal(users.score, 100);
 });
 
-test('v2.0 rules GNO-09..GNO-11 detect hardcoded g1 admin, panic inside Render() & unchecked SendCoins + live vm/qrender check', async () => {
+test('Detects real live GNO-03 finding on deployed onyx-1 gno.land/r/gnoland/blog with exact line number', async () => {
+  const blog = await scanLiveRealm(ONYX_RPC, 'gno.land/r/gnoland/blog');
+  const gno03 = blog.findings.find((f) => f.ruleId === 'GNO-03');
+  assert.ok(gno03, `Expected real GNO-03 on r/gnoland/blog, got ${JSON.stringify(blog.findings)}`);
+  assert.equal(gno03.severity, 'HIGH');
+  assert.ok(gno03.line > 1, `Expected exact line number, got ${gno03.line}`);
+  assert.ok(gno03.snippet.includes('unsafe.OriginCaller'));
+});
+
+test('GNO-09..GNO-11 detect hardcoded g1 admin, panic inside Render() & unchecked SendCoins + live vm/qrender check', async () => {
   const bad = {
     'bad.gno': `package bad
 import "chain/banker"
@@ -85,10 +107,10 @@ func Render(path string) string {
 `,
   };
   const rep = await analyzeGnoFiles('gno.land/r/demo/bad', bad);
-  const ids = rep.findings.map((f) => f.ruleId);
-  assert.ok(ids.includes('GNO-09'), 'Must detect hardcoded g1 admin without ownable/dao');
-  assert.ok(ids.includes('GNO-10'), 'Must detect panic() inside Render()');
-  assert.ok(ids.includes('GNO-11'), 'Must detect unchecked SendCoins');
+  const byId = Object.fromEntries(rep.findings.map((f) => [f.ruleId, f]));
+  assert.ok(byId['GNO-09'] && byId['GNO-09'].line === 4);
+  assert.ok(byId['GNO-10'] && byId['GNO-10'].line === 10);
+  assert.ok(byId['GNO-11'] && byId['GNO-11'].line === 6);
   const md = await fetchAbciQrender(ONYX_RPC, 'gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm:');
   assert.ok(md.includes('VeriRealm'), 'Live deployed onyx-1 realm Render() must return VeriRealm Markdown');
 });

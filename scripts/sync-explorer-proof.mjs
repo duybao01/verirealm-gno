@@ -14,11 +14,11 @@ if (!fs.existsSync(proofPath)) {
 const proof = JSON.parse(fs.readFileSync(proofPath, 'utf8'));
 const src = fs.readFileSync(workerSrcPath, 'utf8');
 const updated = src.replace(
-  /const ONYX_DEPLOYMENT:[\s\S]*?\n\} = \{[\s\S]*?\n\};/,
+  /const ONYX_DEPLOYMENT(?::\s*[\s\S]*?)?\s*=\s*\{[\s\S]*?\n\};/,
   `const ONYX_DEPLOYMENT: any = ${JSON.stringify({ deployed: true, ...proof }, null, 2)};`
 );
 if (updated === src) {
   throw new Error('Could not find ONYX_DEPLOYMENT block in explorer-worker/src/index.ts');
 }
 fs.writeFileSync(workerSrcPath, updated, 'utf8');
-console.log('Synced deployments/onyx-proof.json into explorer-worker/src/index.ts!');
+console.log(`Synced ${proof.anchoredAudits?.length || 0} anchored audits from deployments/onyx-proof.json into explorer-worker/src/index.ts!`);
