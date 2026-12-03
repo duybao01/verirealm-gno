@@ -798,7 +798,7 @@ async function buildEcosystemLeaderboard() {
       analyzeSemanticFiles(ECOSYSTEM_COHORT[idx], entries, 'onyx-1')
     )
   );
-  clean.sort((a, b) => b.score - a.score || a.targetPath.localeCompare(b.targetPath));
+  clean.sort((a, b) => a.score - b.score || a.targetPath.localeCompare(b.targetPath));
 
   return {
     analyzerVersion: '5.0.0-semantic',
@@ -999,7 +999,7 @@ function renderHtml(onyx: Awaited<ReturnType<typeof rpcStatus>>, origin: string)
   }
   .table-wrap { overflow-x:auto; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:10px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th, td { text-align:left; padding:9px 7px; border-bottom:1px solid var(--line); vertical-align:middle; }
   th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
   a { color:var(--cyan); text-decoration:none; }
   a:hover { text-decoration:underline; }
@@ -1265,13 +1265,14 @@ async function loadLeaderboard() {
     tbody.innerHTML = (d.realms || []).map((r) => {
       const gCls = r.score >= 88 ? 'gA' : r.score >= 78 ? 'gB' : r.score >= 65 ? 'gC' : 'gF';
       const gate = r.passedTrustGate80 ? '<span class="grade gA">PASS</span>' : '<span class="grade gF">REVIEW</span>';
+      const dispPath = r.targetPath.replace(/(g1[a-z0-9]{4})[a-z0-9]{30}([a-z0-9]{4})/, '$1…$2');
       return '<tr>' +
-        '<td><a href="#" onclick="document.getElementById(\\'pkg\\').value=\\'' + esc(r.targetPath) + '\\';document.getElementById(\\'go\\').click();return false;"><code>' + esc(r.targetPath) + '</code></a></td>' +
+        '<td><a href="#" title="' + esc(r.targetPath) + '" onclick="document.getElementById(\\'pkg\\').value=\\'' + esc(r.targetPath) + '\\';document.getElementById(\\'go\\').click();return false;"><code>' + esc(dispPath) + '</code></a></td>' +
         '<td>' + r.fileCount + '</td>' +
         '<td><span class="grade ' + gCls + '">' + r.score + '/100 (' + esc(r.grade) + ')</span></td>' +
         '<td>' + gate + '</td>' +
-        '<td><code style="font-size:12px;color:' + (r.rulesTriggered === 'NONE' ? '#6ee7b7' : '#fcd34d') + '">' + esc(r.topFinding) + '</code></td>' +
-        '<td><a href="/badge.svg?path=' + encodeURIComponent(r.targetPath) + '" target="_blank"><img src="/badge.svg?path=' + encodeURIComponent(r.targetPath) + '" height="20" /></a></td>' +
+        '<td><code style="font-size:11.5px;color:' + (r.rulesTriggered === 'NONE' ? '#6ee7b7' : '#fcd34d') + '">' + esc(r.topFinding) + '</code></td>' +
+        '<td><a href="/badge.svg?path=' + encodeURIComponent(r.targetPath) + '" target="_blank"><img src="/badge.svg?path=' + encodeURIComponent(r.targetPath) + '" height="18" style="display:block;max-width:210px" /></a></td>' +
       '</tr>';
     }).join('');
   } catch (e) {
