@@ -2,9 +2,9 @@
 
 [![VeriRealm CI (Native gno test + 15-Rule Semantic)](https://github.com/duybao01/verirealm-gno/actions/workflows/ci.yml/badge.svg)](https://github.com/duybao01/verirealm-gno/actions/workflows/ci.yml)
 [![VeriRealm Self-Audit Grade](https://verirealm.tranduybaocloud2026.workers.dev/badge.svg?path=gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm)](https://verirealm.tranduybaocloud2026.workers.dev)
-[![Live gnoweb Registry](https://img.shields.io/badge/Live_gnoweb-onyx--1_(19_Audited_Realms)-10b981)](https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm)
+[![Live gnoweb Registry](https://img.shields.io/badge/Live_gnoweb-onyx--1_%2819_Audited_Realms%29-10b981)](https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm)
 [![Live Composable SafeVault](https://img.shields.io/badge/Composable_Consumer-r%2F...%2Fsafe__vault-38bdf8)](https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/safe_vault)
-[![Demo Video](https://img.shields.io/badge/Demo_Video-1080p_(2:16)-FF0000?logo=youtube)](https://youtu.be/bzX6qoRPOWM)
+[![Demo Video](https://img.shields.io/badge/Demo_Video-1080p_%282:16%29-FF0000?logo=youtube)](https://youtu.be/bzX6qoRPOWM)
 
 > **Gnome Tavern Hackathon Submission · Gno.land (`onyx-1`)**
 >
@@ -28,9 +28,10 @@ Every metric below is **live on `onyx-1` blockchain state** and verifiable right
   - **ALLOWED `gno.land/r/gnoland/wugnot`** (`97/100 A+`, block `#1587881`, TX `EC508A3C...CF64`)
   - **BLOCKED `gno.land/r/gnoland/blog`** (`79/100 B < 85`, block `#1587882`, TX `ACF2DCB6...48FF`) — **autonomously rejected integration because VeriRealm caught a real `HIGH GNO-03` (`unsafe.OriginCaller()` @ `admin.gno:66`)!**
 - **19 Live Audited Realms & Packages Anchored On-Chain (0% False Positives across 15 Rules `GNO-01..GNO-15`):**
-  - **Real Live Catch — `gno.land/r/gnoland/blog` (`79/100 B`):** Pinpoints `HIGH GNO-03` at `admin.gno:66` + `LOW GNO-07` at `admin.gno:26`, with a **1-Click Before/After Gno Remediation Diff Patch**.
+  - **Real Live Catch #1 — `gno.land/r/gnoland/blog` (`79/100 B`):** Pinpoints `HIGH GNO-03` at `admin.gno:66` (`unsafe.OriginCaller()` without `AssertOriginCall()`) + `LOW GNO-07` at `admin.gno:26`, with a **1-Click Before/After Gno Remediation Diff Patch**.
+  - **Real Live Catch #2 — `gno.land/r/nt/grc20reg/v0` (`92/100 A`):** New rule **`GNO-13`** flags unbounded `avl.Iterate()` inside `Render()` at **`grc20reg.gno:153`** lacking an early-stop pagination cap (`return true`).
   - **Nuanced Hardening — `gno.land/r/gnoland/wugnot` (`97/100 A+`):** Whitelists canonical `p/nt/grc20/v0` & `cross(cur)` (0 FP) while recommending `IsUserCall()` hardening at `wugnot.gno:37` (`LOW GNO-04`).
-  - **17 Clean `100/100 (A+)` Core & Standard Realms:** `r/gov/dao`, `r/sys/params`, `r/sys/users`, `r/sys/validators/v2`, `r/sys/names`, `r/gnoland/coins`, `r/nt/grc20reg/v0`, `p/nt/grc20/v0`, `p/nt/ownable/v0`, `p/nt/avl/v0`, `p/nt/ufmt/v0`, `p/nt/seqid/v0`, `p/moul/md/v0`, `p/nt/fqname/v0`, plus VeriRealm's own `r/.../verirealm`, `p/.../verirealm/risk`, and `r/.../safe_vault`!
+  - **16 Clean `100/100 (A+)` Core & Standard Realms:** `r/gov/dao`, `r/sys/params`, `r/sys/users`, `r/sys/validators/v2`, `r/sys/names`, `r/gnoland/coins`, `p/nt/grc20/v0`, `p/nt/ownable/v0`, `p/nt/avl/v0`, `p/nt/ufmt/v0`, `p/nt/seqid/v0`, `p/moul/md/v0`, `p/nt/fqname/v0`, plus VeriRealm's own `r/.../verirealm`, `p/.../verirealm/risk`, and `r/.../safe_vault`!
 - **Native Gno VM Tests in CI (`gno test -v` across ALL 3 packages):** GitHub Actions builds official `gnolang/gno v1.8.1` and runs `gno test -v` on `./gno.land/p/verirealm/risk`, `./gno.land/r/verirealm`, AND `./gno.land/r/safe_vault`!
 - **2 Independent Auditors, 3 Peer Endorsements & Live Bounty Payout:** `8.000000 GNOT` funded across 3 bounty pools (`7.500000 GNOT` active escrow + `0.500000 GNOT` paid out live via `ReleaseBounty` TX `554E6807...75A`).
 

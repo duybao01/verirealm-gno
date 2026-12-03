@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * VeriRealm v5.0 CLI — Zero-dependency Gno.land v1.0.0-rc.0 Semantic Security Scanner & CI Trust Gate
+ * VeriRealm v6.0 APEX CLI — Zero-dependency Gno.land v1.0.0-rc.0 Semantic Security Scanner & CI Trust Gate
  * Usage:
  *   node bin/verirealm-cli.mjs scan gno.land/r/gnoland/blog [--rpc https://rpc.onyx.testnets.gno.land] [--sarif] [--min-score 80]
  */
@@ -11,7 +11,7 @@ const cmd = args[0];
 const targetPath = args[1];
 
 if (!cmd || cmd === "--help" || cmd === "-h" || cmd !== "scan" || !targetPath) {
-  console.log(`VeriRealm CLI v5.0 — Gno.land v1.0.0-rc.0 Semantic 11-Rule Security Scanner
+  console.log(`VeriRealm CLI v6.0 APEX — Gno.land v1.0.0-rc.0 Semantic 15-Rule Security Scanner
 Usage:
   verirealm scan <realmPath> [--rpc <url>] [--sarif] [--min-score <0-100>]
 
@@ -41,7 +41,7 @@ if (asSarif) {
         tool: {
           driver: {
             name: "VeriRealm Gno v1.0.0-rc.0 Semantic Security Scanner",
-            version: "5.0.0",
+            version: "6.0.0",
             informationUri: "https://verirealm.tranduybaocloud2026.workers.dev",
             rules: (report.findings || []).map((f) => ({
               id: f.ruleId,
@@ -73,7 +73,7 @@ if (asSarif) {
   };
   console.log(JSON.stringify(sarif, null, 2));
 } else {
-  console.log(`VeriRealm v5.0 Semantic Audit Report`);
+  console.log(`VeriRealm v6.0 APEX Semantic Audit Report (15 Rules)`);
   console.log(`  Realm:       ${report.targetPath}`);
   console.log(`  RPC:         ${rpcUrl}`);
   console.log(`  Files:       ${report.fileCount}`);
