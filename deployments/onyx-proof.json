@@ -112,6 +112,41 @@
       "rulesTriggered": "NONE",
       "txHash": "57A4643CCD28A3207CC82577806887D2D0590BEDBBCB1D0783802BA34C05890E",
       "analyzerVersion": "5.0.0-semantic"
+    },
+    {
+      "targetPath": "gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/safe_vault",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "A88886333557289F22CABE734C99B55E75F778480939F80D61E02C51DBA72B5B"
+    },
+    {
+      "targetPath": "gno.land/r/gnoland/coins",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "84D0ECA0E4BEDC91A30351F484FE73562619D530B1742A0FBFBBDF6AA8F2D3D7"
+    },
+    {
+      "targetPath": "gno.land/p/nt/grc20/v0",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "1BE21FBA50B1CC9EC8259D58D9500E1E13690A833E9CD9F68D01C74049CCC980"
+    },
+    {
+      "targetPath": "gno.land/p/moul/md/v0",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "D7F8034D8A17B00B264F3282D2251059020D6E7889F4B1872F1F537288DA6A86"
+    },
+    {
+      "targetPath": "gno.land/p/nt/fqname/v0",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "CCBDCBAF8C56AA7D883ABA38AF4E5201EC5A5BB75A8054B55CA680801B64BEE4"
     }
   ],
   "extraBounties": [
@@ -126,7 +161,7 @@
       "txHash": "83EE8050C837F8F7F1BCFFBE183485B65BBE9C48396E284565318FCD46F2CB3A"
     }
   ],
-  "updatedAt": "2026-12-03T02:54:52.657Z",
+  "updatedAt": "2026-12-03T04:19:40.695Z",
   "lifecycleProof": {
     "auditor2PublicAddress": "g12c5yqwngxk0ntamcmhgf0zjv04dd7e4t7sm34v",
     "fundAuditor2TxHash": "43F2C76EC6A262BCBA71005BB3FF9FBC98C8C28EE1A3A253E9EE27B792D4204A",
@@ -156,5 +191,30 @@
     },
     "verifiedAt": "2026-12-02T17:56:36.476Z"
   },
-  "analyzerVersion": "5.0.0-semantic"
+  "analyzerVersion": "5.0.0-semantic",
+  "composableConsumer": {
+    "realmPath": "gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/safe_vault",
+    "gnowebUrl": "https://onyx.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/safe_vault",
+    "verirealmImport": "gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm",
+    "minTrustScore": 85,
+    "deployTxHash": "D5C8490F410A9F332B17FDB218F16A9884980C9B3E8053AB3D82EEBBE933A8BC",
+    "decisions": [
+      {
+        "targetPath": "gno.land/r/sys/users",
+        "outcome": "ALLOWED",
+        "txHash": "8060F0F0D7C29D13450666114D6E78FD493454E472DB403100B67E9BD6BCDB75"
+      },
+      {
+        "targetPath": "gno.land/r/gnoland/wugnot",
+        "outcome": "ALLOWED",
+        "txHash": "EC508A3C6615927431D65B2484766ECACC40ADA4E65923CDA4C20345ABCACF64"
+      },
+      {
+        "targetPath": "gno.land/r/gnoland/blog",
+        "outcome": "BLOCKED",
+        "txHash": "ACF2DCB64C8FFBB05EAA0295C7E755A87132E72DF7AC5FD9D16393FF8B5248FF"
+      }
+    ],
+    "verifiedAt": "2026-12-03T04:19:19.772Z"
+  }
 }

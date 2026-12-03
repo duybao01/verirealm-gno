@@ -114,3 +114,33 @@ func Render(path string) string {
   const md = await fetchAbciQrender(ONYX_RPC, 'gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm:');
   assert.ok(md.includes('VeriRealm'), 'Live deployed onyx-1 realm Render() must return VeriRealm Markdown');
 });
+
+test('v6.0 APEX rules GNO-12..GNO-15 + Remediation Diffs + Live deployed safe_vault Composable Consumer proof', async () => {
+  const bad15 = {
+    'defi.gno': `package baddefi
+import "chain/banker"
+var feeRate float64 = 0.003
+func Withdraw(cur realm, amt int64) {
+  b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+  token.Transfer(cur.Previous().Address(), amt)
+  _ = b
+}
+func Render(path string) string {
+  tree.Iterate("", "", func(k string, v any) bool {
+    return false
+  })
+  return "ok"
+}
+`,
+  };
+  const rep = await analyzeGnoFiles('gno.land/r/demo/baddefi', bad15);
+  const byId = Object.fromEntries(rep.findings.map((f) => [f.ruleId, f]));
+  assert.ok(byId['GNO-12']?.remediationDiff?.includes('cur.IsCurrent()'), 'Must detect GNO-12 with diff');
+  assert.ok(byId['GNO-13']?.remediationDiff?.includes('return true'), 'Must detect GNO-13 with diff');
+  assert.ok(byId['GNO-14']?.remediationDiff?.includes('int64'), 'Must detect GNO-14 with diff');
+  assert.ok(byId['GNO-15']?.remediationDiff?.includes('if err :='), 'Must detect GNO-15 with diff');
+
+  // Verify live deployed composable consumer safe_vault on onyx-1!
+  const svMd = await fetchAbciQrender(ONYX_RPC, 'gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/safe_vault:');
+  assert.ok(svMd.includes('ALLOWED') && svMd.includes('r/gnoland/blog') && svMd.includes('Blocked: score 79/100'), 'Live safe_vault must show ALLOWED + BLOCKED decisions on onyx-1');
+});

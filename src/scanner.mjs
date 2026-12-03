@@ -1,8 +1,9 @@
 /**
- * VeriRealm v5.0 — Deterministic Semantic Gno v1.0.0-rc.0 (onyx-1) Security Analyzer
+ * VeriRealm v6.0 APEX — Deterministic 15-Rule Semantic Gno v1.0.0-rc.0 (onyx-1) Security Analyzer
  *
  * Line-preserving, comment/string-stripped, import-aware & function-scoped static analyzer
- * implementing all 11 canonical Gno v1.0.0-rc.0 capability-security rules (GNO-01..GNO-11).
+ * implementing all 15 canonical Gno v1.0.0-rc.0 capability-security rules (GNO-01..GNO-15)
+ * plus automatic 1-Click Before/After Gno Remediation Diff Patch generation.
  * Mirrors the exact scoring weights in `gno/p/verirealm/risk/risk.gno` so off-chain scans,
  * GitHub SARIF 2.1.0 annotations, and on-chain `onyx-1` attestations match 100%.
  */
@@ -232,8 +233,30 @@ export async function sha256Hex(text) {
     .join('');
 }
 
+function buildRemediationDiff(ruleId, snippet) {
+  const cleanSnip = String(snippet || '').trim() || '// vulnerable pattern';
+  const templates = {
+    'GNO-01': `- ${cleanSnip}\n+ // Mint ephemeral banker inside function scope:\n+ bk := banker.NewBanker(banker.BankerTypeRealmSend, cur)\n+ bk.SendCoins(cur.Address(), recipient, coins)`,
+    'GNO-02': `- ${cleanSnip}\n+ // Never forward raw cur to untrusted realms:\n+ caller := cur.Previous().Address()\n+ external.Action(cross(cur), caller)`,
+    'GNO-03': `- ${cleanSnip}\n+ // Enforce explicit origin check or capability caller:\n+ runtime.AssertOriginCall()\n+ caller := cur.Previous().Address()`,
+    'GNO-04': `- ${cleanSnip}\n+ runtime.AssertOriginCall()\n+ if !cur.Previous().IsUserCall() { panic("direct EOA call required") }\n+ sent := unsafe.OriginSend()`,
+    'GNO-05': `- ${cleanSnip}\n+ import (\n+ \t"chain"\n+ \t"chain/banker"\n+ \t"chain/runtime"\n+ )`,
+    'GNO-06': `- ${cleanSnip}\n+ // Use O(log N) AVL tree instead of unbounded slice:\n+ records.Set(key, value) // gno.land/p/nt/avl/v0`,
+    'GNO-07': `- ${cleanSnip}\n+ // Emit structured on-chain telemetry event:\n+ chain.Emit("StateUpdated", "caller", cur.Previous().Address().String())`,
+    'GNO-08': `- // missing gnoweb view\n+ func Render(path string) string {\n+ \treturn "# Realm Overview\\n"\n+ }`,
+    'GNO-09': `- ${cleanSnip}\n+ // Replace hardcoded admin literal with rotatable ownable:\n+ admin.AssertOwnedByPrevious() // gno.land/p/nt/ownable/v0`,
+    'GNO-10': `- ${cleanSnip}\n+ // Return graceful Markdown instead of panicking in Render():\n+ return "# Not Found\\nRequested path is unavailable."`,
+    'GNO-11': `- ${cleanSnip}\n+ if amount <= 0 || amount > escrowBalance {\n+ \tpanic("invalid or insufficient payout amount")\n+ }\n+ bk.SendCoins(cur.Address(), recipient, coins)`,
+    'GNO-12': `- ${cleanSnip}\n+ if !cur.IsCurrent() {\n+ \tpanic("invalid realm execution context")\n+ }\n+ bk := banker.NewBanker(banker.BankerTypeRealmSend, cur)`,
+    'GNO-13': `- ${cleanSnip}\n+ shown := 0\n+ tree.Iterate("", "", func(k string, v any) bool {\n+ \tif shown >= 50 { return true } // pagination cap\n+ \tshown++\n+ \treturn false\n+ })`,
+    'GNO-14': `- ${cleanSnip}\n+ // Replace non-deterministic floating-point with fixed-point int64 (bps):\n+ var rateBps int64 = 30 // 0.30%`,
+    'GNO-15': `- ${cleanSnip}\n+ if err := token.Transfer(recipient, amount); err != nil {\n+ \tpanic("grc20 transfer failed: " + err.Error())\n+ }`,
+  };
+  return templates[ruleId] || `- ${cleanSnip}\n+ // Apply Gno v1.0.0-rc.0 capability-safe pattern`;
+}
+
 /**
- * Analyzes a map of `{ filename: sourceCode }` for a Gno realm/package against GNO-01..GNO-11.
+ * Analyzes a map of `{ filename: sourceCode }` for a Gno realm/package against GNO-01..GNO-15.
  */
 export async function analyzeGnoFiles(targetPath, fileMap) {
   const codeFiles = Object.entries(fileMap).filter(
@@ -245,7 +268,17 @@ export async function analyzeGnoFiles(targetPath, fileMap) {
 
   const findings = [];
   const addFinding = (ruleId, severity, title, file, line, snippet, detail, mitigation) => {
-    findings.push({ ruleId, severity, title, file, line, snippet, detail, mitigation });
+    findings.push({
+      ruleId,
+      severity,
+      title,
+      file,
+      line,
+      snippet,
+      detail,
+      mitigation,
+      remediationDiff: buildRemediationDiff(ruleId, snippet),
+    });
   };
 
   const isRealm = targetPath.startsWith('gno.land/r/');
@@ -444,6 +477,89 @@ export async function analyzeGnoFiles(targetPath, fileMap) {
         break;
       }
     }
+
+    // GNO-12: Privileged Crossing Function Calling Banker Without cur.IsCurrent() / AssertOriginCall Guard
+    for (const fn of funcs) {
+      if (!/^[A-Z]/.test(fn.name) || !/\b\w+\s+realm\b/.test(fn.params)) continue;
+      const m12 = /\bbanker\.NewBanker\s*\(/.exec(fn.body);
+      if (m12) {
+        const hasGuard = /\.IsCurrent\s*\(|\bruntime\.AssertOriginCall\s*\(/.test(fn.body);
+        if (!hasGuard) {
+          const ln = lineAtIndex(clean, fn.bodyStart + m12.index);
+          addFinding(
+            'GNO-12',
+            'MEDIUM',
+            'Banker Crossing Missing `cur.IsCurrent()` Guard',
+            file,
+            ln,
+            snippetAtLine(raw, ln),
+            `Exported crossing function \`${fn.name}\` mints a \`banker.Banker\` without verifying \`cur.IsCurrent()\` or \`runtime.AssertOriginCall()\`.`,
+            'Add `if !cur.IsCurrent() { panic("invalid realm context") }` before minting a realm banker.'
+          );
+          break;
+        }
+      }
+    }
+
+    // GNO-13: Unbounded AVL Iteration Inside Render() Without Pagination Cap
+    for (const fn of funcs) {
+      if (fn.name !== 'Render') continue;
+      const m13 = /\.(?:Reverse)?Iterate\s*\(/.exec(fn.body);
+      if (m13 && !/\breturn\s+true\b/.test(fn.body)) {
+        const ln = lineAtIndex(clean, fn.bodyStart + m13.index);
+        addFinding(
+          'GNO-13',
+          'MEDIUM',
+          'Unbounded `avl.Iterate()` Inside `Render()`',
+          file,
+          ln,
+          snippetAtLine(raw, ln),
+          'Iterates an AVL tree inside `Render()` without an early-stop pagination cap (`return true`), exposing `gnoweb` and `gnomcp` to O(N) render gas DoS.',
+          'Cap `Render()` AVL iteration to a fixed page size (e.g. `if count >= 50 { return true }`).'
+        );
+        break;
+      }
+    }
+
+    // GNO-14: Floating-Point Non-Determinism in Realm Financial / Consensus State
+    if (isRealm) {
+      const m14 = /\b(?:float32|float64)\b/.exec(clean);
+      if (m14) {
+        const ln = lineAtIndex(clean, m14.index);
+        addFinding(
+          'GNO-14',
+          'HIGH',
+          'Non-Deterministic Floating-Point (`float32`/`float64`) in Realm',
+          file,
+          ln,
+          snippetAtLine(raw, ln),
+          `Uses IEEE-754 \`${m14[0]}\` inside stateful realm code, risking rounding drift and consensus divergence in financial accounting.`,
+          'Use deterministic fixed-point integer arithmetic (`int64`, `uint64`, or basis-point scaling).'
+        );
+      }
+    }
+
+    // GNO-15: Unchecked Error Return on GRC20 Transfer / TransferFrom / Mint / Burn
+    for (const fn of funcs) {
+      const m15 = /(?:^|[\n;])[ \t]+[a-zA-Z_]\w*\.(?:Transfer|TransferFrom|Mint|Burn)\s*\([^\n]*\)[ \t]*(?:\n|$)/.exec(fn.body);
+      if (m15) {
+        const lineText = m15[0].trim();
+        if (!/^(?:return\b|if\b|_?\s*,?\s*err\b|\w+\s*:=|\w+\s*=)/.test(lineText)) {
+          const ln = lineAtIndex(clean, fn.bodyStart + m15.index + (m15[0].startsWith('\n') ? 1 : 0));
+          addFinding(
+            'GNO-15',
+            'MEDIUM',
+            'Unchecked GRC20 Token Transfer Error Return',
+            file,
+            ln,
+            snippetAtLine(raw, ln),
+            `Function \`${fn.name}\` invokes a GRC20 token mutation (\`${lineText.slice(0, 60)}\`) without checking the returned \`error\`.`,
+            'Always check `if err := token.Transfer(...); err != nil { panic(err) }`.'
+          );
+          break;
+        }
+      }
+    }
   }
 
   // GNO-06: Unbounded Package-Level Persistent Slice Mutation without AVL/BPTree indexing
@@ -549,7 +665,7 @@ export async function analyzeGnoFiles(targetPath, fileMap) {
   const rulesTriggered = uniqueFindings.map((f) => f.ruleId).join(',') || 'NONE';
 
   return {
-    analyzerVersion: '5.0.0-semantic',
+    analyzerVersion: '6.0.0-apex-15rule',
     targetPath,
     fileCount: codeFiles.length,
     files: codeFiles.map(([name]) => name),
@@ -562,8 +678,8 @@ export async function analyzeGnoFiles(targetPath, fileMap) {
     findings: uniqueFindings,
     summary:
       uniqueFindings.length === 0
-        ? `Clean Gno v1.0.0-rc.0 semantic audit across ${codeFiles.length} file(s): zero findings across GNO-01..GNO-11.`
-        : `Semantic audit across ${codeFiles.length} file(s): ${counts.critical} critical, ${counts.high} high, ${counts.medium} medium, ${counts.low} low (${rulesTriggered}).`,
+        ? `Clean Gno v1.0.0-rc.0 semantic audit across ${codeFiles.length} file(s): zero findings across GNO-01..GNO-15.`
+        : `Semantic 15-rule audit across ${codeFiles.length} file(s): ${counts.critical} critical, ${counts.high} high, ${counts.medium} medium, ${counts.low} low (${rulesTriggered}).`,
   };
 }
 
