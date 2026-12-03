@@ -1,10 +1,30 @@
-# VeriRealm — Composable On-Chain Security Attestation Registry, `v1.0.0-rc.0` Analyzer & `ugnot` Bug Bounty Vault for Gno.land
+# VeriRealm v4.0 — Composable On-Chain Security Attestation Registry, `GNO-01..GNO-11` SARIF 2.1.0 Analyzer & `ugnot` Bug Bounty Vault for Gno.land
+
+[![VeriRealm CI](https://github.com/duybao01/verirealm-gno/actions/workflows/ci.yml/badge.svg)](https://github.com/duybao01/verirealm-gno/actions/workflows/ci.yml)
+[![VeriRealm Self-Audit Grade](https://verirealm.tranduybaocloud2026.workers.dev/badge.svg?path=gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm)](https://verirealm.tranduybaocloud2026.workers.dev)
+[![Live gnoweb Realm](https://img.shields.io/badge/Live_gnoweb-onyx--1_(12_Audited_Realms)-10b981)](https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm)
+[![Demo Video](https://img.shields.io/badge/Demo_Video-1080p_(2:16)-FF0000?logo=youtube)](https://youtu.be/bzX6qoRPOWM)
 
 > **Gnome Tavern Hackathon Submission · Gno.land (`onyx-1`)**
 >
-> **Live `gnoweb` Realm (`onyx-1`):** https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm
-> **Live On-Chain Realm Security Explorer:** https://verirealm.tranduybaocloud2026.workers.dev
+> **Live `gnoweb` Realm (`onyx-1` · 12 Audited Realms · 2 Auditors · 7.5 GNOT Escrowed · 0.5 GNOT Paid):** https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm
+> **Live On-Chain Realm Security Explorer & Playground:** https://verirealm.tranduybaocloud2026.workers.dev
+> **Remote MCP Server (`4` tools):** `https://verirealm.tranduybaocloud2026.workers.dev/mcp`
+> **SARIF 2.1.0 CI Endpoint:** `https://verirealm.tranduybaocloud2026.workers.dev/api/scan?path=gno.land/r/gov/dao&format=sarif`
 > **2-Minute 16-Second Demo Video:** https://youtu.be/bzX6qoRPOWM
+
+![VeriRealm v4.0 — Live Onyx-1 Security Explorer, 12-Realm Leaderboard & Code Playground](docs/verirealm-explorer.png)
+
+---
+
+## Live `onyx-1` On-Chain State Proof (Zero Empty Zeroes!)
+
+Every number below is **live on `onyx-1` blockchain state** and independently verifiable right now on [`gnoweb`](https://onyx.testnets.gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm):
+
+- **12 Live Audited Realms & Packages Anchored On-Chain** — including Gno.land's flagship core realms **`gno.land/r/gov/dao` (`C / 70`)**, **`gno.land/r/gnoland/wugnot` (`F / 49` — `GNO-02, GNO-04, GNO-07`)**, **`gno.land/r/sys/validators/v2` (`A+ / 100`)**, **`gno.land/r/sys/users` (`A+ / 100`)**, **`gno.land/r/sys/names` (`A+ / 100`)**, **`gno.land/r/sys/params` (`A / 92`)**, **`gno.land/p/nt/seqid/v0` (`A+ / 100`)**, plus VeriRealm's own `100/100 A+` self-audit!
+- **2 Independent On-Chain Auditors** with **3 Peer Consensus `EndorseAudit` TXs** (anti-self-vote verified!).
+- **3 Funded `ugnot` Bug Bounty Pools (`8.000000 GNOT` total funded -> `7.500000 GNOT` active escrow + `0.500000 GNOT` live paid out to Auditor #2 via `ReleaseBounty` TX `554E6807...75A`!)**.
+- **Developer Toolchain Built for Day-1 Ecosystem Retention:** Zero-dep CLI (`node bin/verirealm-cli.mjs scan <realmPath> --sarif --min-score 80`), drop-in GitHub Code Scanning workflow ([`examples/verirealm-sarif-ci.yml`](examples/verirealm-sarif-ci.yml)), dynamic SVG Trust Badges (`/badge.svg?path=...`), browser **Adena Wallet** integration, interactive `.gno` Code Audit Playground, and **Remote MCP Server (`/mcp`)** + `gnomcp-skill/SKILL.md`.
 
 ---
 

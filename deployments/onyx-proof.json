@@ -72,6 +72,27 @@
       "grade": "A+",
       "rulesTriggered": "NONE",
       "txHash": "2670FC9B99792DDC88AD87A7ACB7B07D4AC94E6E40C9BBF6ABCC373DDA6E8695"
+    },
+    {
+      "targetPath": "gno.land/r/gnoland/wugnot",
+      "score": 49,
+      "grade": "F",
+      "rulesTriggered": "GNO-02,GNO-04,GNO-07",
+      "txHash": "E06207C301CE89B93A83A33226A5B8CD590DDE759BC5A0729D2138C9CB2DBF9B"
+    },
+    {
+      "targetPath": "gno.land/r/sys/names",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "55BE858C85F45CE6B03A2D52D5645E4A03F478D0CCF2C9035B533E4B9F9A4CEA"
+    },
+    {
+      "targetPath": "gno.land/p/nt/seqid/v0",
+      "score": 100,
+      "grade": "A+",
+      "rulesTriggered": "NONE",
+      "txHash": "6CF71926F5CC6C2106F55E4F7873B4C818847BF483A220E5FD8987E3A79E5688"
     }
   ],
   "extraBounties": [

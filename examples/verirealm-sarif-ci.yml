@@ -1,0 +1,25 @@
+# Drop-in GitHub Code Scanning (SARIF 2.1.0) workflow powered by VeriRealm v4.0
+# Place in your Gno.land repository at .github/workflows/verirealm-security.yml
+name: VeriRealm Gno Security Audit
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  verirealm-sarif:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Live SARIF 2.1.0 Security Report From VeriRealm Edge
+        run: |
+          REALM_PATH="gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm"
+          curl -fsSL "https://verirealm.tranduybaocloud2026.workers.dev/api/scan?path=${REALM_PATH}&format=sarif" -o verirealm.sarif
+      - name: Upload SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: verirealm.sarif

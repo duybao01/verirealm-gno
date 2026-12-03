@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -16,3 +17,5 @@ jobs:
       - run: npm ci
       - name: Run 11-Rule Self-Audit & Live onyx-1 vm/qfile + vm/qrender Tests
         run: npm test
+      - name: Verify VeriRealm CLI & SARIF 2.1.0 Output on Live onyx-1 Realm
+        run: node bin/verirealm-cli.mjs scan gno.land/r/g1fn6fz80eltpz8v054y3e468uz4llpgqx9w2x2m/verirealm --min-score 80 && node bin/verirealm-cli.mjs scan gno.land/r/gov/dao --sarif > /tmp/dao.sarif && test -s /tmp/dao.sarif

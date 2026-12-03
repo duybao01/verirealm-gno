@@ -46,10 +46,13 @@ const ECOSYSTEM_COHORT = [
   'gno.land/r/sys/users',
   'gno.land/r/sys/validators/v2',
   'gno.land/r/sys/params',
+  'gno.land/r/sys/names',
   'gno.land/r/gov/dao',
+  'gno.land/r/gnoland/wugnot',
   'gno.land/p/nt/ownable/v0',
   'gno.land/p/nt/avl/v0',
   'gno.land/p/nt/ufmt/v0',
+  'gno.land/p/nt/seqid/v0',
 ];
 
 const MCP_PROTOCOL_VERSION = '2024-11-05';
